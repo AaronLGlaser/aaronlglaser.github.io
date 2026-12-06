@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>A Beginner's Guide to Test-Time Training and Its Applications to Robot Memory | Aaron Leonard Glaser</title>
+  <meta name="description" content="A beginner's guide to Test-Time Training (TTT), covering RoboTTT fast-weight robot memory and Y-shaped test-time adaptation with intuitive examples and diagrams.">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/blog.css">
+</head>
+<body>
+  <header class="masthead">
+    <nav class="masthead__inner">
+      <a class="site-title" href="../index.html">Homepage</a>
+      <button class="nav-toggle" aria-label="Toggle menu" aria-expanded="false">
+        <span></span><span></span><span></span>
+      </button>
+      <ul class="nav-links">
+        <li><a href="../index.html#about">About Me</a></li>
+        <li><a href="../index.html#blog" class="active">Blog</a></li>
+        <li><a href="../index.html#projects">Projects</a></li>
+        <li><a href="../index.html#education">Education</a></li>
+      </ul>
+    </nav>
+    <div class="read-progress" id="readProgress"></div>
+  </header>
+
+  <div class="layout" id="pageLayout">
+    <aside class="sidebar" id="sidebar">
+      <div class="author-card">
+        <div class="author-name"><a href="../index.html">Aaron Leonard Glaser</a></div>
+        <div class="author-affil">ETH Zürich</div>
+        <ul class="author-links">
+          <li>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 .2a8 8 0 0 0-2.5 15.6c.4.1.5-.2.5-.4v-1.4c-2.2.5-2.7-1-2.7-1-.4-.9-.9-1.2-.9-1.2-.7-.5.1-.5.1-.5.8.1 1.2.8 1.2.8.7 1.2 1.9.9 2.3.7.1-.5.3-.9.5-1.1-1.8-.2-3.6-.9-3.6-4 0-.9.3-1.6.8-2.1-.1-.2-.4-1 .1-2.1 0 0 .7-.2 2.2.8a7.6 7.6 0 0 1 4 0c1.5-1 2.2-.8 2.2-.8.4 1.1.2 1.9.1 2.1.5.6.8 1.3.8 2.1 0 3.1-1.9 3.8-3.6 4 .3.3.6.8.6 1.5v2.2c0 .2.1.5.6.4A8 8 0 0 0 8 .2z"/></svg>
+            <a href="https://github.com/AaronCodesPython" target="_blank" rel="noopener">GitHub</a>
+          </li>
+          <li>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M12.6 1.5h2.3l-5 5.7 5.9 7.8h-4.6l-3.6-4.7-4.1 4.7H1.2l5.3-6.1L.9 1.5h4.7l3.3 4.3 3.7-4.3zm-.8 12.1h1.3L4.7 2.8H3.3l8.5 10.8z"/></svg>
+            <a href="https://x.com/AaronGHG787" target="_blank" rel="noopener">X</a>
+          </li>
+          <li>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="1" width="14" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M4 6.5h1.8V12H4zM4.9 3.6a1 1 0 1 1 0 2 1 1 0 0 1 0-2zM7.2 6.5H9v.8c.3-.5 1-1 2-1 1.6 0 2 1 2 2.4V12h-1.8V9.1c0-.7-.1-1.3-.9-1.3S9 8.4 9 9.1V12H7.2z"/></svg>
+            <a href="https://www.linkedin.com/in/aaron-leonard-glaser/" target="_blank" rel="noopener">LinkedIn</a>
+          </li>
+        </ul>
+      </div>
+
+      <nav aria-label="Table of contents">
+        <div class="toc-header">
+          <div class="toc-title">On this page</div>
+          <button type="button" class="sidebar-fold-btn" id="foldSidebarBtn" aria-label="Hide sidebar" aria-expanded="true" title="Fold sidebar away">&laquo; Hide</button>
+        </div>
+        <ul class="toc-list" id="tocList">
+          <li class="toc-h2"><a href="#robottt-style-test-time-learning">RoboTTT-Style Test-Time Learning</a></li>
+          <li class="toc-h3"><a href="#why-not-just-attend-over-all-past-observations">Why not just attend over all past observations?</a></li>
+          <li class="toc-h3"><a href="#fast-weights-associative-memory">Fast weights / associative memory</a></li>
+          <li class="toc-h3"><a href="#two-losses-inner-and-outer">Two losses: inner and outer</a></li>
+          <li class="toc-h3"><a href="#a-full-example-two-cards">A full example: two cards</a></li>
+          <li class="toc-h3"><a href="#truncated-backpropagation-through-time-tbptt">Truncated backpropagation through time (TBPTT)</a></li>
+          <li class="toc-h3"><a href="#using-an-mlp">Using an MLP</a></li>
+          <li class="toc-h3"><a href="#note-about-training-the-ttt-matrices">Note about training the TTT matrices</a></li>
+          <li class="toc-h3"><a href="#how-to-decide-which-timesteps-to-use-dagger-distillation">How to decide which timesteps to use: DAgger Distillation</a></li>
+          <li class="toc-h3"><a href="#combining-into-a-full-model-robottt">Combining into a full model: RoboTTT</a></li>
+          <li class="toc-h2"><a href="#y-shaped-test-time-training">Y-Shaped Test-Time Training</a></li>
+          <li class="toc-h3"><a href="#the-architecture-one-encoder-two-heads">The architecture: one encoder, two heads</a></li>
+          <li class="toc-h3"><a href="#in-the-lab">In the lab</a></li>
+          <li class="toc-h3"><a href="#at-deployment">At deployment</a></li>
+          <li class="toc-h3"><a href="#choosing-the-auxiliary-task">Choosing the auxiliary task</a></li>
+          <li class="toc-h3"><a href="#keep-or-reset">Keep or reset?</a></li>
+        </ul>
+      </nav>
+    </aside>
+
+    <main class="article">
+      <a class="back-link" href="../index.html#blog">&larr; Back to Blog</a>
+
+      <header class="post-header">
+        <h1>A Beginner's Guide to Test-Time Training and Its Applications to Robot Memory</h1>
+        <div class="post-meta">
+          <span>December 2026</span>
+          <span class="dot">&middot;</span>
+          <span>Aaron Leonard Glaser</span>
+          <span class="dot">&middot;</span>
+          <span>18 min read</span>
+        </div>
+        <div class="tags">
+          <span class="tag">robot memory</span>
+          <span class="tag">test-time training</span>
+          <span class="tag">embodied AI</span>
+        </div>
+      </header>
+
+      <details class="mobile-toc">
+        <summary>On this page</summary>
+        <ul class="toc-list">
+          <li class="toc-h2"><a href="#robottt-style-test-time-learning">RoboTTT-Style Test-Time Learning</a></li>
+          <li class="toc-h3"><a href="#why-not-just-attend-over-all-past-observations">Why not just attend over all past observations?</a></li>
+          <li class="toc-h3"><a href="#fast-weights-associative-memory">Fast weights / associative memory</a></li>
+          <li class="toc-h3"><a href="#two-losses-inner-and-outer">Two losses: inner and outer</a></li>
+          <li class="toc-h3"><a href="#a-full-example-two-cards">A full example: two cards</a></li>
+          <li class="toc-h3"><a href="#truncated-backpropagation-through-time-tbptt">Truncated backpropagation through time (TBPTT)</a></li>
+          <li class="toc-h3"><a href="#using-an-mlp">Using an MLP</a></li>
+          <li class="toc-h3"><a href="#note-about-training-the-ttt-matrices">Note about training the TTT matrices</a></li>
+          <li class="toc-h3"><a href="#how-to-decide-which-timesteps-to-use-dagger-distillation">How to decide which timesteps to use: DAgger Distillation</a></li>
+          <li class="toc-h3"><a href="#combining-into-a-full-model-robottt">Combining into a full model: RoboTTT</a></li>
+          <li class="toc-h2"><a href="#y-shaped-test-time-training">Y-Shaped Test-Time Training</a></li>
+          <li class="toc-h3"><a href="#the-architecture-one-encoder-two-heads">The architecture: one encoder, two heads</a></li>
+          <li class="toc-h3"><a href="#in-the-lab">In the lab</a></li>
+          <li class="toc-h3"><a href="#at-deployment">At deployment</a></li>
+          <li class="toc-h3"><a href="#choosing-the-auxiliary-task">Choosing the auxiliary task</a></li>
+          <li class="toc-h3"><a href="#keep-or-reset">Keep or reset?</a></li>
+        </ul>
+      </details>
+
+<p>Test-time training (TTT) is an umbrella term for different methods where a model's weights are updated on the fly during inference using the incoming data itself, rather than keeping all parameters completely frozen after training.</p>
+
+<p>The two methods I present here were quite unintuitive for me when encountering them for the first time, so I hope to present the examples that helped me understand the idea.</p>
+
+<h2 id="robottt-style-test-time-learning">RoboTTT-Style Test-Time Learning<a class="heading-anchor" href="#robottt-style-test-time-learning" aria-label="Link to section">#</a></h2>
+
+<p>RoboTTT, developed by NVIDIA, uses Test-Time Training to give robots long-term memory.</p>
+
+<h3 id="why-not-just-attend-over-all-past-observations">Why not just attend over all past observations?<a class="heading-anchor" href="#why-not-just-attend-over-all-past-observations" aria-label="Link to section">#</a></h3>
+
+<p>Suppose we want to enable long-term memory the easiest way, by just collecting all of the past <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>T</mi></math> observations and at each new timestep letting the policy use attention over all of them. Does that work in practice?</p>
+
+<p>Not really, because the memory size required will explode. Memory and compute per new action grow linearly with the number of past frames, and the compute for a whole episode grows quadratically.</p>
+
+<h4 id="this-is-what-robottt-changes-by-introducing-ttt-layers">This is what RoboTTT changes by introducing TTT layers<a class="heading-anchor" href="#this-is-what-robottt-changes-by-introducing-ttt-layers" aria-label="Link to section">#</a></h4>
+
+<figure><div class="fig-frame" data-zoom="assets/memory-scaling.svg" title="Click to enlarge"><img src="assets/memory-scaling.svg" alt="Scaling History Length: Attention KV Cache vs. TTT Fast Weights" loading="lazy"></div><figcaption>Scaling History Length: Attention KV Cache vs. TTT Fast Weights</figcaption></figure>
+
+<h3 id="fast-weights-associative-memory">Fast weights / associative memory<a class="heading-anchor" href="#fast-weights-associative-memory" aria-label="Link to section">#</a></h3>
+
+<p>(See Jürgen Schmidhuber's historical overview: <a href="https://people.idsia.ch/~juergen/fast-weight-programmer-1991-transformer.html" target="_blank" rel="noopener">Fast Weight Programmers (1991)</a>.)</p>
+
+<p>Since we do not want to store every key-value pair we encounter through all states, we try to use a small model's fast weights <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>W</mi></math> as a storage mechanism.</p>
+
+<p><strong>But how?</strong></p>
+
+<p>First, during training of our policy, we need to learn five additional things: the projection matrices <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>θ</mi><mi>V</mi></msub></math>, <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>θ</mi><mi>K</mi></msub></math>, <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>θ</mi><mi>Q</mi></msub></math>, the inner learning rate <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>η</mi></math>, and <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>W</mi><mn>0</mn></msub></math> (the starting value of all weights of the small network <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>f</mi></math>, which in the paper is a two-layer MLP, so <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>W</mi><mn>0</mn></msub></math> consists of several matrices).</p>
+
+<p>Before jumping into a concrete example, we need to understand how these pieces work together through two separate losses.</p>
+
+<h3 id="two-losses-inner-and-outer">Two losses: inner and outer<a class="heading-anchor" href="#two-losses-inner-and-outer" aria-label="Link to section">#</a></h3>
+
+<p><strong>Outer loss:</strong> "did the robot do the right thing?"</p>
+
+<ul>
+<li>Compares the policy's predicted action with the action the human took in the demonstration.</li>
+<li>Changes the slow weights: <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>θ</mi><mi>K</mi></msub></math>, <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>θ</mi><mi>V</mi></msub></math>, <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>θ</mi><mi>Q</mi></msub></math>, <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>W</mi><mn>0</mn></msub></math>, the inner learning rate <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>η</mi></math>, the encoder, and the rest of the policy.</li>
+<li>Runs only in the lab.</li>
+</ul>
+
+<p><strong>Inner loss:</strong> "did the small network <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>f</mi></math> store this frame?"</p>
+
+<ul>
+<li>Compares <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>f</mi></math>'s output for <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>k</mi><mi>t</mi></msub></math> with <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>v</mi><mi>t</mi></msub></math>.</li>
+<li>Changes only the fast weights <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>W</mi></math>.</li>
+<li>Runs at every frame, in the lab and on the robot.</li>
+</ul>
+
+<p><strong>What <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>k</mi></math>, <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>v</mi></math>, and <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>q</mi></math> mean:</strong></p>
+
+<ul>
+<li><math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>k</mi><mi>t</mi></msub></math>: where to write</li>
+<li><math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>v</mi><mi>t</mi></msub></math>: what to write</li>
+<li><math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>q</mi><mi>t</mi></msub></math>: what place we want to look up in <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>W</mi></math></li>
+</ul>
+
+<p><em>(Do not confuse these with keys and queries from standard Transformer attention; the mechanism here is different.)</em></p>
+
+<p><strong>Formally</strong>, for one TTT layer with input token <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>x</mi><mi>t</mi></msub></math> at timestep <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>t</mi></math>:</p>
+
+<div class="math-block"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>k</mi><mi>t</mi></msub><mo>=</mo><msub><mi>θ</mi><mi>K</mi></msub><msub><mi>x</mi><mi>t</mi></msub><mo>,</mo><mspace width="2em"/><msub><mi>v</mi><mi>t</mi></msub><mo>=</mo><msub><mi>θ</mi><mi>V</mi></msub><msub><mi>x</mi><mi>t</mi></msub><mo>,</mo><mspace width="2em"/><msub><mi>q</mi><mi>t</mi></msub><mo>=</mo><msub><mi>θ</mi><mi>Q</mi></msub><msub><mi>x</mi><mi>t</mi></msub></math></div>
+
+<p><strong>Inner loss</strong> ("did <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>f</mi></math> store this frame?"), a function of the fast weights <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>W</mi></math> only:</p>
+
+<div class="math-block"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><mi>ℓ</mi><mo stretchy="false">(</mo><mi>W</mi><mo>;</mo><msub><mi>x</mi><mi>t</mi></msub><mo stretchy="false">)</mo><mo>=</mo><mo stretchy="false">‖</mo><msub><mi>f</mi><mi>W</mi></msub><mo stretchy="false">(</mo><msub><mi>k</mi><mi>t</mi></msub><mo stretchy="false">)</mo><mo>−</mo><msub><mi>v</mi><mi>t</mi></msub><msup><mo stretchy="false">‖</mo><mn>2</mn></msup></math></div>
+
+<aside class="info-box">
+<p><strong>Where does this loss formula for remembering come from?</strong></p>
+
+<p><em>(Assume for a moment the linear case, <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>f</mi><mi>W</mi></msub><mo stretchy="false">(</mo><mi>k</mi><mo stretchy="false">)</mo><mo>=</mo><msub><mi>W</mi><mi>t</mi></msub><mi>k</mi></math>.)</em></p>
+
+<p>Since we want to get back the value we stored for a key-value pair by feeding the key into the model, we express the loss of our memory as the MSE of the model's prediction (what it actually remembers for a key vs. what it should remember, the actual value).</p>
+
+<p>The gradient of this inner loss is:</p>
+
+<div class="math-block"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>∇</mi><mi>W</mi></msub><mo>‖</mo><mi>W</mi><msub><mi>k</mi><mi>t</mi></msub><mo>−</mo><msub><mi>v</mi><mi>t</mi></msub><msup><mo>‖</mo><mn>2</mn></msup><mo>=</mo><mn>2</mn><mspace width="0.17em"/><mo stretchy="false">(</mo><mi>W</mi><msub><mi>k</mi><mi>t</mi></msub><mo>−</mo><msub><mi>v</mi><mi>t</mi></msub><mo stretchy="false">)</mo><mspace width="0.17em"/><msubsup><mi>k</mi><mi>t</mi><mo>⊤</mo></msubsup></math></div>
+
+<p>and the write becomes (absorbing the 2 into <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>η</mi></math>):</p>
+
+<div class="math-block"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>W</mi><mi>t</mi></msub><mo>=</mo><msub><mi>W</mi><mrow><mi>t</mi><mo>−</mo><mn>1</mn></mrow></msub><mo>−</mo><mi>η</mi><mspace width="0.17em"/><mo stretchy="false">(</mo><msub><mi>W</mi><mrow><mi>t</mi><mo>−</mo><mn>1</mn></mrow></msub><msub><mi>k</mi><mi>t</mi></msub><mo>−</mo><msub><mi>v</mi><mi>t</mi></msub><mo stretchy="false">)</mo><mspace width="0.17em"/><msubsup><mi>k</mi><mi>t</mi><mo>⊤</mo></msubsup></math></div>
+
+<p>Look at what the memory currently returns for <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>k</mi><mi>t</mi></msub></math> (namely <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>W</mi><mrow><mi>t</mi><mo>−</mo><mn>1</mn></mrow></msub><msub><mi>k</mi><mi>t</mi></msub></math>), compare it with <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>v</mi><mi>t</mi></msub></math>, and correct <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>W</mi></math> only in the direction of <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>k</mi><mi>t</mi></msub></math>.</p>
+
+<p>If you drop the "what does the memory currently return" part and only add <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>η</mi><mspace width="0.17em"/><msub><mi>v</mi><mi>t</mi></msub><msubsup><mi>k</mi><mi>t</mi><mo>⊤</mo></msubsup></math>, starting from <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>W</mi><mn>0</mn></msub><mo>=</mo><mn>0</mn></math>, then after <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>t</mi></math> steps:</p>
+
+<div class="math-block"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>W</mi><mi>t</mi></msub><mo>=</mo><mi>η</mi><munder><mo largeop="true" movablelimits="true">∑</mo><mrow><mi>i</mi><mo>≤</mo><mi>t</mi></mrow></munder><msub><mi>v</mi><mi>i</mi></msub><msubsup><mi>k</mi><mi>i</mi><mo>⊤</mo></msubsup><mspace width="1em"/><mo>⇒</mo><mspace width="1em"/><msub><mi>z</mi><mi>t</mi></msub><mo>=</mo><msub><mi>W</mi><mi>t</mi></msub><msub><mi>q</mi><mi>t</mi></msub><mo>=</mo><mi>η</mi><munder><mo largeop="true" movablelimits="true">∑</mo><mrow><mi>i</mi><mo>≤</mo><mi>t</mi></mrow></munder><msub><mi>v</mi><mi>i</mi></msub><mspace width="0.17em"/><mo stretchy="false">(</mo><msubsup><mi>k</mi><mi>i</mi><mo>⊤</mo></msubsup><msub><mi>q</mi><mi>t</mi></msub><mo stretchy="false">)</mo></math></div>
+
+<p>which is (unnormalised) <strong>linear attention</strong>: every stored value, weighted by how well its key matches the query. So the key-value loss is not arbitrary. A linear TTT layer is linear attention plus an error correction that reduces overwriting, and RoboTTT replaces the single matrix with an MLP. Sun et al., <em>"Learning to (Learn at Test Time): RNNs with Expressive Hidden States"</em> (2024), make this connection precise.</p>
+</aside>
+
+<p><strong>Update, then apply:</strong> one gradient step writes the frame into <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>W</mi></math>, then the <em>new</em> <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>W</mi></math> is read with the query:</p>
+
+<div class="math-block"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>W</mi><mi>t</mi></msub><mo>=</mo><msub><mi>W</mi><mrow><mi>t</mi><mo>−</mo><mn>1</mn></mrow></msub><mo>−</mo><mi>η</mi><mspace width="0.17em"/><msub><mi>∇</mi><mi>W</mi></msub><mspace width="0.17em"/><mi>ℓ</mi><mo stretchy="false">(</mo><msub><mi>W</mi><mrow><mi>t</mi><mo>−</mo><mn>1</mn></mrow></msub><mo>;</mo><msub><mi>x</mi><mi>t</mi></msub><mo stretchy="false">)</mo><mspace width="2em"/><mtext>(write)</mtext></math></div>
+
+<div class="math-block"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>z</mi><mi>t</mi></msub><mo>=</mo><msub><mi>f</mi><mrow><msub><mi>W</mi><mi>t</mi></msub></mrow></msub><mo stretchy="false">(</mo><msub><mi>q</mi><mi>t</mi></msub><mo stretchy="false">)</mo><mspace width="2em"/><mtext>(read)</mtext></math></div>
+
+<p><math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>z</mi><mi>t</mi></msub></math> is the layer's output and goes on to the rest of the policy. In the paper <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>f</mi><mi>W</mi></msub><mo stretchy="false">(</mo><mi>k</mi><mo stretchy="false">)</mo><mo>=</mo><msub><mi>W</mi><mn>2</mn></msub><mspace width="0.17em"/><mtext>GELU</mtext><mo stretchy="false">(</mo><msub><mi>W</mi><mn>1</mn></msub><mi>k</mi><mo stretchy="false">)</mo></math>, so <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>W</mi><mo>=</mo><mo stretchy="false">(</mo><msub><mi>W</mi><mn>1</mn></msub><mo>,</mo><msub><mi>W</mi><mn>2</mn></msub><mo stretchy="false">)</mo></math>, and <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>η</mi></math> is learned.</p>
+
+<p><strong>Outer loss</strong> ("did the robot do the right thing?"): collect all slow parameters in <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>ϕ</mi><mo>=</mo><mo stretchy="false">(</mo><msub><mi>θ</mi><mi>K</mi></msub><mo>,</mo><msub><mi>θ</mi><mi>V</mi></msub><mo>,</mo><msub><mi>θ</mi><mi>Q</mi></msub><mo>,</mo><msub><mi>W</mi><mn>0</mn></msub><mo>,</mo><mi>η</mi><mo>,</mo><mtext>rest of the policy</mtext><mo stretchy="false">)</mo></math>. On a demonstration of length <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>T</mi></math> with the human's actions <math xmlns="http://www.w3.org/1998/Math/MathML"><msubsup><mi>A</mi><mi>t</mi><mo>∗</mo></msubsup></math>:</p>
+
+<div class="math-block"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><mi>ℒ</mi><mo stretchy="false">(</mo><mi>ϕ</mi><mo stretchy="false">)</mo><mo>=</mo><mfrac><mrow><mn>1</mn></mrow><mrow><mi>T</mi></mrow></mfrac><munderover><mo largeop="true" movablelimits="true">∑</mo><mrow><mi>t</mi><mo>=</mo><mn>1</mn></mrow><mrow><mi>T</mi></mrow></munderover><msub><mi>ℓ</mi><mrow><mtext>act</mtext></mrow></msub><mspace width="-0.17em"/><mrow><mo stretchy="true">(</mo><msub><mi>π</mi><mi>ϕ</mi></msub><mo stretchy="false">(</mo><msub><mi>o</mi><mi>t</mi></msub><mo>,</mo><msub><mi>s</mi><mi>t</mi></msub><mo>;</mo><mspace width="0.17em"/><msub><mi>W</mi><mrow><mi>t</mi><mo>−</mo><mn>1</mn></mrow></msub><mo stretchy="false">)</mo><mo>,</mo><mspace width="0.28em"/><msubsup><mi>A</mi><mi>t</mi><mo>∗</mo></msubsup><mo stretchy="true">)</mo></mrow></math></div>
+
+<p>where <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>W</mi><mrow><mi>t</mi><mo>−</mo><mn>1</mn></mrow></msub></math> comes out of the inner updates above, starting from <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>W</mi><mn>0</mn></msub></math>. In RoboTTT, <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>ℓ</mi><mrow><mtext>act</mtext></mrow></msub></math> is a flow-matching loss on the action chunk. The outer loss is minimised over <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>ϕ</mi></math>, so the gradient flows back through the inner updates.</p>
+
+<p>The outer loss is the ordinary training loss you know from any policy that copies demonstrations. The inner loss is the extra one that makes it TTT.</p>
+
+<h3 id="a-full-example-two-cards">A full example: two cards<a class="heading-anchor" href="#a-full-example-two-cards" aria-label="Link to section">#</a></h3>
+
+<p>Now let's look at how these matrices are used during inference in a simple example, and then we can investigate how they are trained.</p>
+
+<p>Imagine a robot standing at a table with a cube in its gripper. Before it gets to choose where to put the cube, someone briefly shows it two instruction cards and then hides them. During its episode, the robot sees two cards:</p>
+
+<ul>
+<li><strong>Card 1:</strong> which box the cube in its gripper goes in (red or blue)</li>
+<li><strong>Card 2:</strong> which shelf the box goes on (top or bottom)</li>
+</ul>
+
+<div class="table-wrap"><table><thead><tr><th>Frame</th><th>What the robot sees</th></tr></thead><tbody><tr><td class="row-lbl">1</td><td>Card 1: which box the cube goes in (red or blue)</td></tr><tr><td class="row-lbl">2</td><td>Card 2: which shelf the box goes on (top or bottom)</td></tr><tr><td class="row-lbl">3</td><td>Two boxes (red and blue); it must choose the box</td></tr><tr><td class="row-lbl">4</td><td>Two shelves (top and bottom); it must choose the shelf</td></tr></tbody></table></div>
+
+<p>Picture <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>W</mi></math> (let's call it the Memory Matrix) as two numbers: slot 1 holds the box, slot 2 holds the shelf, starting at <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>W</mi><mo>=</mo><mo stretchy="false">[</mo><mn>0</mn><mo>,</mo><mn>0</mn><mo stretchy="false">]</mo></math>. In this simplified linear example, <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>f</mi><mi>W</mi></msub></math> is just a dot product: to query the memory at any address vector <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>u</mi></math>, we compute <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>W</mi><mo>·</mo><mi>u</mi><mo>=</mo><msub><mi>f</mi><mi>W</mi></msub><mo stretchy="false">(</mo><mi>u</mi><mo stretchy="false">)</mo></math>.</p>
+
+<p><strong>Frame 1:</strong> The robot sees the card "red box". The image is turned into a vector <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>x</mi><mn>1</mn></msub></math> by an image encoder. From <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>x</mi><mn>1</mn></msub></math>, the layer calculates two things using <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>θ</mi><mi>K</mi></msub></math> and <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>θ</mi><mi>V</mi></msub></math> that were trained earlier:</p>
+
+<ul>
+<li><math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>k</mi><mn>1</mn></msub><mo>=</mo><msub><mi>θ</mi><mi>K</mi></msub><msub><mi>x</mi><mn>1</mn></msub><mo>=</mo><mo stretchy="false">[</mo><mn>1</mn><mo>,</mo><mn>0</mn><mo stretchy="false">]</mo></math>, which means "use the first number of <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>W</mi></math>"</li>
+<li><math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>v</mi><mn>1</mn></msub><mo>=</mo><msub><mi>θ</mi><mi>V</mi></msub><msub><mi>x</mi><mn>1</mn></msub><mo>=</mo><mo>+</mo><mn>1</mn></math>, which means "red" (blue would be <math xmlns="http://www.w3.org/1998/Math/MathML"><mo>−</mo><mn>1</mn></math>)</li>
+</ul>
+
+<p>The layer checks what the memory says at that place right now by querying <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>W</mi><mo>·</mo><msub><mi>k</mi><mn>1</mn></msub><mo>=</mo><mn>0</mn></math>. It should say <math xmlns="http://www.w3.org/1998/Math/MathML"><mo>+</mo><mn>1</mn></math>, so the inner loss is non-zero. The layer takes an inner gradient step to correct <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>W</mi></math> so that it says <math xmlns="http://www.w3.org/1998/Math/MathML"><mo>+</mo><mn>1</mn></math> there. Now <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>W</mi><mo>=</mo><mo stretchy="false">[</mo><mo>+</mo><mn>1</mn><mo>,</mo><mn>0</mn><mo stretchy="false">]</mo></math>, so the memory has been updated.</p>
+
+<p><strong>Frame 2:</strong> The robot sees the card "bottom shelf". The red card is gone. The memory from frame 1 is <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>W</mi><mo>=</mo><mo stretchy="false">[</mo><mo>+</mo><mn>1</mn><mo>,</mo><mn>0</mn><mo stretchy="false">]</mo></math>. The image is turned into <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>x</mi><mn>2</mn></msub></math>. From <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>x</mi><mn>2</mn></msub></math>, the layer calculates, with the same trained matrices:</p>
+
+<ul>
+<li><math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>k</mi><mn>2</mn></msub><mo>=</mo><msub><mi>θ</mi><mi>K</mi></msub><msub><mi>x</mi><mn>2</mn></msub><mo>=</mo><mo stretchy="false">[</mo><mn>0</mn><mo>,</mo><mn>1</mn><mo stretchy="false">]</mo></math>, which means "use the second number of <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>W</mi></math>"</li>
+<li><math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>v</mi><mn>2</mn></msub><mo>=</mo><msub><mi>θ</mi><mi>V</mi></msub><msub><mi>x</mi><mn>2</mn></msub><mo>=</mo><mo>−</mo><mn>1</mn></math>, which means "bottom" (top would be <math xmlns="http://www.w3.org/1998/Math/MathML"><mo>+</mo><mn>1</mn></math>)</li>
+</ul>
+
+<p>The layer queries what the memory says at <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>k</mi><mn>2</mn></msub></math> right now: <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>W</mi><mo>·</mo><msub><mi>k</mi><mn>2</mn></msub><mo>=</mo><mn>0</mn></math>. It should say <math xmlns="http://www.w3.org/1998/Math/MathML"><mo>−</mo><mn>1</mn></math>. The layer corrects <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>W</mi></math> with an inner gradient step. After frame 2, the memory is <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>W</mi><mo>=</mo><mo stretchy="false">[</mo><mo>+</mo><mn>1</mn><mo>,</mo><mo>−</mo><mn>1</mn><mo stretchy="false">]</mo></math>.</p>
+
+<p><strong>Frame 3:</strong> The robot sees two boxes, a red one and a blue one. Both cards are gone. The image is turned into <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>x</mi><mn>3</mn></msub></math>. There is no card, so there is nothing to store. The layer calculates <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>k</mi><mn>3</mn></msub><mo>=</mo><msub><mi>θ</mi><mi>K</mi></msub><msub><mi>x</mi><mn>3</mn></msub><mo>=</mo><mo stretchy="false">[</mo><mn>0</mn><mo>,</mo><mn>0</mn><mo stretchy="false">]</mo></math>, so the inner gradient is zero and <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>W</mi></math> stays <math xmlns="http://www.w3.org/1998/Math/MathML"><mo stretchy="false">[</mo><mo>+</mo><mn>1</mn><mo>,</mo><mo>−</mo><mn>1</mn><mo stretchy="false">]</mo></math>. Now the robot needs something from memory. For that, the layer calculates a third thing from <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>x</mi><mn>3</mn></msub></math>, the query: <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>q</mi><mn>3</mn></msub><mo>=</mo><msub><mi>θ</mi><mi>Q</mi></msub><msub><mi>x</mi><mn>3</mn></msub><mo>=</mo><mo stretchy="false">[</mo><mn>1</mn><mo>,</mo><mn>0</mn><mo stretchy="false">]</mo></math>. It means "read the first number of <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>W</mi></math>". The layer reads <math xmlns="http://www.w3.org/1998/Math/MathML"><mtext>out</mtext><mo>=</mo><mi>W</mi><mo>·</mo><msub><mi>q</mi><mn>3</mn></msub><mo>=</mo><mo>+</mo><mn>1</mn></math>, so it knows it needs the red box (even though the card has been gone for two frames).</p>
+
+<p><strong>Frame 4:</strong> The robot holds the box and sees two shelves, top and bottom. There is still no card, so nothing is stored (<math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>k</mi><mn>4</mn></msub><mo>=</mo><mo stretchy="false">[</mo><mn>0</mn><mo>,</mo><mn>0</mn><mo stretchy="false">]</mo></math>) and <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>W</mi></math> stays <math xmlns="http://www.w3.org/1998/Math/MathML"><mo stretchy="false">[</mo><mo>+</mo><mn>1</mn><mo>,</mo><mo>−</mo><mn>1</mn><mo stretchy="false">]</mo></math>. Using its <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>θ</mi><mi>Q</mi></msub></math> matrix on the observation <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>x</mi><mn>4</mn></msub></math>, the layer produces <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>q</mi><mn>4</mn></msub><mo>=</mo><msub><mi>θ</mi><mi>Q</mi></msub><msub><mi>x</mi><mn>4</mn></msub><mo>=</mo><mo stretchy="false">[</mo><mn>0</mn><mo>,</mo><mn>1</mn><mo stretchy="false">]</mo></math> to request the second slot of memory. It reads <math xmlns="http://www.w3.org/1998/Math/MathML"><mtext>out</mtext><mo>=</mo><mi>W</mi><mo>·</mo><msub><mi>q</mi><mn>4</mn></msub><mo>=</mo><mo>−</mo><mn>1</mn></math>, so it knows to place the box on the bottom shelf.</p>
+
+<figure><div class="fig-frame" data-zoom="assets/two-cards-setup.svg" title="Click to enlarge"><img src="assets/two-cards-setup.svg" alt="The Two-Cards Example: Writing and Reading Fast Weights W" loading="lazy"></div><figcaption>The Two-Cards Example: Writing and Reading Fast Weights W</figcaption></figure>
+
+<h4 id="what-happens-when-thetak-is-badly-trained">What happens when <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>θ</mi><mi>K</mi></msub></math> is badly trained?<a class="heading-anchor" href="#what-happens-when-thetak-is-badly-trained" aria-label="Link to section">#</a></h4>
+
+<p>Now consider the same example with one thing broken. Frame 1 is as before: the red card is stored in the first slot, so <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>W</mi><mo>=</mo><mo stretchy="false">[</mo><mo>+</mo><mn>1</mn><mo>,</mo><mn>0</mn><mo stretchy="false">]</mo></math>. Suppose <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>θ</mi><mi>K</mi></msub></math> is badly trained, and for the "bottom shelf" card at frame 2 it also outputs <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>k</mi><mn>2</mn></msub><mo>=</mo><msub><mi>θ</mi><mi>K</mi></msub><msub><mi>x</mi><mn>2</mn></msub><mo>=</mo><mo stretchy="false">[</mo><mn>1</mn><mo>,</mo><mn>0</mn><mo stretchy="false">]</mo></math> (the first slot) instead of <math xmlns="http://www.w3.org/1998/Math/MathML"><mo stretchy="false">[</mo><mn>0</mn><mo>,</mo><mn>1</mn><mo stretchy="false">]</mo></math>, while <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>v</mi><mn>2</mn></msub></math> is still <math xmlns="http://www.w3.org/1998/Math/MathML"><mo>−</mo><mn>1</mn></math>.</p>
+
+<p>It overwrites the first card's information, so the memory becomes <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>W</mi><mo>=</mo><mo stretchy="false">[</mo><mo>−</mo><mn>1</mn><mo>,</mo><mn>0</mn><mo stretchy="false">]</mo></math>. At frame 3, the robot reads slot 1, gets <math xmlns="http://www.w3.org/1998/Math/MathML"><mo>−</mo><mn>1</mn></math>, and grabs the blue box instead of the red one. That's why training the <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>θ</mi></math> matrices well is important.</p>
+
+<p><strong>Now look at what happens during training in the lab:</strong> We have a recording of a human doing this task with the same two cards, and at frame 3 the human took the red box. Our robot, with its bad <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>θ</mi><mi>K</mi></msub></math>, chose blue. Seeing the difference from the human's behaviour triggers a large outer loss. Assuming frame 2 and frame 3 fall inside the same training segment (more on segments below), the gradient backpropagates all the way through:</p>
+
+<div class="math-block"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><mtext>out</mtext><mo>→</mo><msub><mi>W</mi><mn>3</mn></msub><mo>→</mo><msub><mi>W</mi><mn>2</mn></msub><mo>→</mo><msub><mi>k</mi><mn>2</mn></msub><mo>→</mo><msub><mi>θ</mi><mi>K</mi></msub></math></div>
+
+<p>and nudges <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>θ</mi><mi>K</mi></msub></math> so it stops writing both cards into the same slot.</p>
+
+<h3 id="truncated-backpropagation-through-time-tbptt">Truncated backpropagation through time (TBPTT)<a class="heading-anchor" href="#truncated-backpropagation-through-time-tbptt" aria-label="Link to section">#</a></h3>
+
+<p>We might not be able to afford storing all intermediate results (the full computation graph) needed to backpropagate through a chain of <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>T</mi></math> frames, so we split the episode into segments:</p>
+
+<ol>
+<li>Run frames 1 to 100 forward and store their intermediate results.</li>
+<li>Run backprop for the losses at frames 1 to 100.</li>
+<li>Delete the intermediate results of frames 1 to 100. Keep only the numbers in <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>W</mi><mrow><mn>100</mn></mrow></msub></math>.</li>
+<li>Run frames 101 to 200 forward, starting from <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>W</mi><mrow><mn>100</mn></mrow></msub></math>, and store their intermediate results.</li>
+<li>Run backprop for the losses at frames 101 to 200, and continue.</li>
+</ol>
+
+<p>This is called <strong>truncated backpropagation through time (TBPTT)</strong>.</p>
+
+<p><strong>Formally:</strong> split the <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>T</mi></math> timesteps into segments of length <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>L</mi></math>. The value of <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>W</mi></math> is carried across a boundary, but its gradient is cut:</p>
+
+<div class="math-block"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>W</mi><mrow><mi>s</mi><mi>L</mi></mrow></msub><mo>←</mo><mtext>stopgrad</mtext><mrow><mo stretchy="true">(</mo><msub><mi>W</mi><mrow><mi>s</mi><mi>L</mi></mrow></msub><mo stretchy="true">)</mo></mrow><mo>,</mo><mspace width="2em"/><mi>s</mi><mo>=</mo><mn>1</mn><mo>,</mo><mn>2</mn><mo>,</mo><mo>…</mo></math></div>
+
+<p>So the gradient of the loss at timestep <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>t</mi></math> only reaches the inner updates in its own segment, from <math xmlns="http://www.w3.org/1998/Math/MathML"><mo>⌊</mo><mo stretchy="false">(</mo><mi>t</mi><mo>−</mo><mn>1</mn><mo stretchy="false">)</mo><mo>/</mo><mi>L</mi><mo>⌋</mo><mi>L</mi><mo>+</mo><mn>1</mn></math> to <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>t</mi></math>. GPU memory depends on <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>L</mi></math>, not on <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>T</mi></math>.</p>
+
+<figure><div class="fig-frame" data-zoom="assets/tbptt-inner-outer.svg" title="Click to enlarge"><img src="assets/tbptt-inner-outer.svg" alt="Inner vs. Outer Loops with Truncated Backprop Through Time" loading="lazy"></div><figcaption>Inner vs. Outer Loops with Truncated Backprop Through Time</figcaption></figure>
+
+<p><strong>Why do the memory updates still work across boundaries at inference (and once <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>θ</mi></math> is learned)?</strong> Imagine we are still in the lab with the same two cards, all the <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>θ</mi></math> matrices are already good, and the demonstration is cut between frames 2 and 3. The robot still takes the red box at frame 3 even though the card was in the earlier segment. Being in separate segments only blocks the <em>outer</em> gradient used to update the <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>θ</mi></math> matrices; the actual numerical values in <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>W</mi></math> are still passed forward across the cut, so the inner gradient updates that write and read memory continue to work normally.</p>
+
+<h4 id="weights-vs-latent-vectors">Weights vs. latent vectors<a class="heading-anchor" href="#weights-vs-latent-vectors" aria-label="Link to section">#</a></h4>
+
+<p>If you are going to compress a robot's history into a fixed-size state, why make that state the weights of a neural network instead of a standard latent vector (like in an RNN, LSTM, or Mamba)?</p>
+
+<p>State size alone is not the real argument: an RNN hidden state can be made large too, and a weight matrix is also "just" a set of numbers. The paper's argument is about the <strong>update rule</strong>: taking a gradient step on a nonlinear MLP is a more expressive way to compress long history than a fixed linear recurrence. Their Gated DeltaNet baseline (a gated linear-memory recurrent model) has a fixed-size matrix state as well, yet it does not keep getting better as the context grows longer. You could store a growing list of every past frame's latent vector (which is essentially what a Transformer's KV cache does), but then you are back to the memory problem we started with.</p>
+
+<h3 id="using-an-mlp">Using an MLP<a class="heading-anchor" href="#using-an-mlp" aria-label="Link to section">#</a></h3>
+
+<p>So far we have mostly looked at the simplified linear case, <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>f</mi><mi>W</mi></msub><mo stretchy="false">(</mo><mi>k</mi><mo stretchy="false">)</mo><mo>=</mo><msub><mi>W</mi><mi>t</mi></msub><mi>k</mi></math>, which is also run in the NVIDIA paper's ablations as <strong>TTT-Linear</strong>. It performs 27% worse than what RoboTTT actually uses: a 2-layer MLP with a learned inner learning rate.</p>
+
+<p>Instead of <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>f</mi><mi>W</mi></msub><mo stretchy="false">(</mo><mi>k</mi><mo stretchy="false">)</mo><mo>=</mo><msub><mi>W</mi><mi>t</mi></msub><mi>k</mi></math>, we now use:</p>
+
+<div class="math-block"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>f</mi><mi>W</mi></msub><mo stretchy="false">(</mo><mi>k</mi><mo stretchy="false">)</mo><mo>=</mo><msub><mi>W</mi><mn>2</mn></msub><mo>·</mo><mi>σ</mi><mo stretchy="false">(</mo><msub><mi>W</mi><mn>1</mn></msub><mo>·</mo><mi>k</mi><mo stretchy="false">)</mo></math></div>
+
+<ul>
+<li><math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>W</mi><mn>1</mn></msub></math> maps the key into a hidden layer, and <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>σ</mi></math> is a nonlinearity (such as GELU or ReLU).</li>
+<li><math xmlns="http://www.w3.org/1998/Math/MathML"><mi>h</mi><mo stretchy="false">(</mo><mi>k</mi><mo stretchy="false">)</mo><mo>=</mo><mi>σ</mi><mo stretchy="false">(</mo><msub><mi>W</mi><mn>1</mn></msub><mo>·</mo><mi>k</mi><mo stretchy="false">)</mo></math> is the key's hidden features: which hidden units fire, and how strongly.</li>
+<li><math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>W</mi><mn>2</mn></msub></math> maps those features to the output.</li>
+<li>The fast weights <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>W</mi></math> are both matrices <math xmlns="http://www.w3.org/1998/Math/MathML"><mo stretchy="false">(</mo><msub><mi>W</mi><mn>1</mn></msub><mo>,</mo><msub><mi>W</mi><mn>2</mn></msub><mo stretchy="false">)</mo></math> together.</li>
+</ul>
+
+<p>The loss is the same as before, with error <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>e</mi><mo>=</mo><msub><mi>f</mi><mi>W</mi></msub><mo stretchy="false">(</mo><mi>k</mi><mo stretchy="false">)</mo><mo>−</mo><mi>v</mi></math>. One gradient step now updates both matrices:</p>
+
+<p><strong>Update of <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>W</mi><mn>2</mn></msub></math>:</strong></p>
+
+<div class="math-block"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>W</mi><mn>2</mn></msub><mo>←</mo><msub><mi>W</mi><mn>2</mn></msub><mo>−</mo><mi>η</mi><mo>·</mo><mi>e</mi><mo>·</mo><mi>h</mi><mo stretchy="false">(</mo><mi>k</mi><msup><mo stretchy="false">)</mo><mo>⊤</mo></msup></math></div>
+
+<p>This is the delta rule again, with one change: the address is <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>h</mi><mo stretchy="false">(</mo><mi>k</mi><mo stretchy="false">)</mo></math> instead of <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>k</mi></math>. So <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>W</mi><mn>2</mn></msub></math> is a linear memory, but it is indexed by learned features of the key, not by the raw key.</p>
+
+<p><strong>Update of <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>W</mi><mn>1</mn></msub></math>:</strong></p>
+
+<div class="math-block"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>W</mi><mn>1</mn></msub><mo>←</mo><msub><mi>W</mi><mn>1</mn></msub><mo>−</mo><mi>η</mi><mo>·</mo><mo stretchy="false">[</mo><mo stretchy="false">(</mo><msubsup><mi>W</mi><mn>2</mn><mo>⊤</mo></msubsup><mi>e</mi><mo stretchy="false">)</mo><mo>⊙</mo><msup><mi>σ</mi><mo>′</mo></msup><mo stretchy="false">(</mo><msub><mi>W</mi><mn>1</mn></msub><mi>k</mi><mo stretchy="false">)</mo><mo stretchy="false">]</mo><mo>·</mo><msup><mi>k</mi><mo>⊤</mo></msup></math></div>
+
+<p>Read this as three instructions:</p>
+
+<ol>
+<li><math xmlns="http://www.w3.org/1998/Math/MathML"><msubsup><mi>W</mi><mn>2</mn><mo>⊤</mo></msubsup><mi>e</mi></math> sends the error back into hidden space: "which hidden units should have fired differently?"</li>
+<li><math xmlns="http://www.w3.org/1998/Math/MathML"><mo>⊙</mo><mspace width="0.17em"/><msup><mi>σ</mi><mo>′</mo></msup><mo stretchy="false">(</mo><msub><mi>W</mi><mn>1</mn></msub><mi>k</mi><mo stretchy="false">)</mo></math> keeps only the units that are actually active for this key (with ReLU, inactive units get no update).</li>
+<li><math xmlns="http://www.w3.org/1998/Math/MathML"><mo>·</mo><mspace width="0.17em"/><msup><mi>k</mi><mo>⊤</mo></msup></math> writes that correction at address <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>k</mi></math>, as in the linear case.</li>
+</ol>
+
+<p>Intuition: <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>W</mi><mn>2</mn></msub></math> stores what to recall. <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>W</mi><mn>1</mn></msub></math> changes how keys are turned into addresses. A write therefore stores the pair and also slightly reshapes the indexing. That is where the extra power comes from (the 27% gap in the paper), and also why the clean linear guarantees disappear.</p>
+
+<h3 id="note-about-training-the-ttt-matrices">Note about training the TTT matrices<a class="heading-anchor" href="#note-about-training-the-ttt-matrices" aria-label="Link to section">#</a></h3>
+
+<p>In the outer loop, we train <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>θ</mi><mi>V</mi></msub></math>, <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>θ</mi><mi>K</mi></msub></math>, <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>θ</mi><mi>Q</mi></msub></math>, the inner learning rate <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>η</mi></math>, <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>W</mi><mn>0</mn></msub></math> (all initial weight matrices of <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>f</mi></math>), and the rest of the policy. The outer-loss gradient flows backward through the chain of memory updates:</p>
+
+<div class="math-block"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><msub><mtext>action</mtext><mrow><mn>60</mn></mrow></msub><mo>→</mo><mtext>out</mtext><mo>→</mo><msub><mi>W</mi><mrow><mn>60</mn></mrow></msub><mo>→</mo><msub><mi>W</mi><mrow><mn>59</mn></mrow></msub><mo>→</mo><mo>…</mo><mo>→</mo><msub><mi>W</mi><mrow><mn>50</mn></mrow></msub><mo>→</mo><msub><mi>v</mi><mrow><mn>50</mn></mrow></msub><mo>→</mo><msub><mi>θ</mi><mi>V</mi></msub></math></div>
+
+<p><math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>W</mi><mn>0</mn></msub></math> is trained by backpropagating through the chain as well, though with TBPTT only through the <strong>first segment</strong>. Later segments start from a <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>W</mi></math> whose gradient was cut by <code>stopgrad</code>, so their losses cannot reach <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>W</mi><mn>0</mn></msub></math>.</p>
+
+<h3 id="how-to-decide-which-timesteps-to-use-dagger-distillation">How to decide which timesteps to use: DAgger Distillation<a class="heading-anchor" href="#how-to-decide-which-timesteps-to-use-dagger-distillation" aria-label="Link to section">#</a></h3>
+
+<p>So far, every recording came from a human who did everything right. This one is different, because the robot starts and a human steps in:</p>
+
+<div class="table-wrap"><table><thead><tr><th>Frame</th><th>Who acts</th><th>What happens</th></tr></thead><tbody><tr><td class="row-lbl">1</td><td>Robot</td><td>Grips the box too high, and it slips</td></tr><tr><td class="row-lbl">2</td><td>Human takes over</td><td>Grips the same box lower, and it holds</td></tr></tbody></table></div>
+
+<p>We want to use this recording for training in the lab. Should we turn the inner write on or off during frame 1? What about the outer loss?</p>
+
+<p>We want the <strong>outer loss turned off</strong> on frame 1, because we do not want to train the policy to imitate its own failed attempt. However, we want the <strong>inner write turned on</strong>. That way, the robot's mistake is written into <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>W</mi></math>, while the human's recovery in frame 2 is both written to <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>W</mi></math> and counted in the outer loss. When the outer loss backpropagates from frame 2, it updates the slow weights (<math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>θ</mi><mi>K</mi></msub><mo>,</mo><msub><mi>θ</mi><mi>V</mi></msub><mo>,</mo><msub><mi>θ</mi><mi>Q</mi></msub></math>, and the policy head) so they learn to read out what just went wrong from <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>W</mi></math> (that the grip was too high) and compute the right recovery action at inference time.</p>
+
+<h4 id="one-shot-imitation-from-video">One-shot imitation from video<a class="heading-anchor" href="#one-shot-imitation-from-video" aria-label="Link to section">#</a></h4>
+
+<p>One-shot imitation from video is a separate use of the same per-frame idea: choosing per frame whether the outer loss is on while keeping inner writes active.</p>
+
+<p>In the official RoboTTT paper, the authors show a very interesting example where the robot watches a single video of a human building a circuit (this specific circuit was not seen in training, though around 20 other circuits were used during training). During the video, the outer loss is turned off and the inner write is kept on; afterwards, the robot rebuilds the circuit in the same episode. Here "one-shot" means one video is enough to specify the target circuit (the paper evaluates success across multiple trials on 60 unseen circuits, rather than claiming every single try succeeds).</p>
+
+<p>I think this example is super interesting and shows that weights as memory actually work really well: the slow weights must have learned how to extract and store the key steps of a circuit-building video into <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>W</mi></math>, otherwise the robot could not read <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>W</mi></math> effectively to rebuild the circuit right afterward.</p>
+
+<p><strong>Formally:</strong> in both settings, every timestep gets a mask <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>m</mi><mi>t</mi></msub><mo>∈</mo><mo stretchy="false">{</mo><mn>0</mn><mo>,</mo><mn>1</mn><mo stretchy="false">}</mo></math> that switches only the outer loss. The inner write runs at every timestep, whatever <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>m</mi><mi>t</mi></msub></math> is:</p>
+
+<div class="math-block"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><mi>ℒ</mi><mo stretchy="false">(</mo><mi>ϕ</mi><mo stretchy="false">)</mo><mo>=</mo><mfrac><mrow><munder><mo largeop="true" movablelimits="true">∑</mo><mi>t</mi></munder><msub><mi>m</mi><mi>t</mi></msub><mspace width="0.17em"/><msub><mi>ℓ</mi><mrow><mtext>act</mtext></mrow></msub><mspace width="-0.17em"/><mrow><mo stretchy="true">(</mo><msub><mi>π</mi><mi>ϕ</mi></msub><mo stretchy="false">(</mo><msub><mi>o</mi><mi>t</mi></msub><mo>,</mo><msub><mi>s</mi><mi>t</mi></msub><mo>;</mo><mspace width="0.17em"/><msub><mi>W</mi><mrow><mi>t</mi><mo>−</mo><mn>1</mn></mrow></msub><mo stretchy="false">)</mo><mo>,</mo><mspace width="0.28em"/><msub><mi>A</mi><mi>t</mi></msub><mo stretchy="true">)</mo></mrow></mrow><mrow><munder><mo largeop="true" movablelimits="true">∑</mo><mi>t</mi></munder><msub><mi>m</mi><mi>t</mi></msub></mrow></mfrac></math></div>
+
+<ul>
+<li><strong>DAgger Distillation:</strong> <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>m</mi><mi>t</mi></msub><mo>=</mo><mn>1</mn></math> where the human acted, <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>m</mi><mi>t</mi></msub><mo>=</mo><mn>0</mn></math> where the robot acted.</li>
+<li><strong>One-shot imitation:</strong> <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>m</mi><mi>t</mi></msub><mo>=</mo><mn>0</mn></math> for the human video frames, <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>m</mi><mi>t</mi></msub><mo>=</mo><mn>1</mn></math> for the robot frames.</li>
+</ul>
+
+<figure><div class="fig-frame" data-zoom="assets/dagger-masking.svg" title="Click to enlarge"><img src="assets/dagger-masking.svg" alt="Per-Frame Outer-Loss Masking: DAgger Distillation vs. One-Shot Imitation" loading="lazy"></div><figcaption>Per-Frame Outer-Loss Masking: DAgger Distillation vs. One-Shot Imitation</figcaption></figure>
+
+<h3 id="combining-into-a-full-model-robottt">Combining into a full model: RoboTTT<a class="heading-anchor" href="#combining-into-a-full-model-robottt" aria-label="Link to section">#</a></h3>
+
+<p>How do these TTT layers fit inside a full Vision-Language-Action (VLA) policy? In the paper, RoboTTT is built on top of NVIDIA's <strong>GR00T N1.7</strong>, which pairs a Vision-Language Model (VLM) encoder with a Diffusion Transformer (DiT) action head trained with flow matching.</p>
+
+<p>At one timestep <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>t</mi></math>:</p>
+
+<ol>
+<li><strong>Encode the observation:</strong> Camera images are split into image patches and fed alongside the language instruction into the VLM encoder. Proprioception (joint angles, gripper state) and noisy action-chunk tokens are projected into token embeddings.</li>
+<li><strong>Local attention inside the DiT block:</strong> Standard self-attention and cross-attention operate <em>within</em> timestep <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>t</mi></math>, letting action tokens attend to the current image patches and robot state.</li>
+<li><strong>TTT layer across time:</strong> Right after attention in each DiT layer (all 16 layers in GR00T N1.7), a TTT layer processes the timestep's tokens sequentially across time. It updates its 2-layer MLP fast weights <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>W</mi><mrow><mi>t</mi><mo>−</mo><mn>1</mn></mrow></msub><mo>→</mo><msub><mi>W</mi><mi>t</mi></msub></math> using the inner gradient step, then queries <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>W</mi><mi>t</mi></msub></math> to pull out relevant long-horizon context.</li>
+<li><strong>Gated residual connection:</strong> A learned gate <math xmlns="http://www.w3.org/1998/Math/MathML"><mi mathvariant="normal">tanh</mi><mo stretchy="false">(</mo><mi>α</mi><mo stretchy="false">)</mo></math> blends the TTT layer's output back into the DiT residual stream. Starting near zero preserves the pretrained VLA backbone at the beginning of fine-tuning while letting the policy gradually learn to rely on long-term memory.</li>
+<li><strong>Output the action chunk:</strong> The DiT denoises the tokens into an action chunk <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>A</mi><mi>t</mi></msub></math> (the next <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>H</mi></math> continuous robot actions). Only the fixed-size fast weights <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>W</mi><mi>t</mi></msub></math> are carried forward to timestep <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>t</mi><mo>+</mo><mn>1</mn></math>, which lets RoboTTT scale up to 8,000 timesteps without increasing inference latency.</li>
+</ol>
+
+<figure><div class="fig-frame" data-zoom="assets/robottt-architecture.svg" title="Click to enlarge"><img src="assets/robottt-architecture.svg" alt="Combining Everything into RoboTTT (One Timestep t)" loading="lazy"></div><figcaption>Combining Everything into RoboTTT (One Timestep t)</figcaption></figure>
+
+<h2 id="y-shaped-test-time-training">Y-Shaped Test-Time Training<a class="heading-anchor" href="#y-shaped-test-time-training" aria-label="Link to section">#</a></h2>
+
+<p>Y-shaped TTT is another method for Test-Time Training, with a different goal: adapting to conditions the robot never saw in training (a <em>distribution shift</em>). The original idea is from Sun et al., <em>"Test-Time Training with Self-Supervision for Generalization under Distribution Shifts"</em> (ICML 2020).</p>
+
+<p><strong>Example:</strong> A robot was trained on some simple grasping task, usually in perfect lighting. Later it is deployed in a warehouse with varying lighting conditions. The observations go through a latent encoder and we get a latent state <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>x</mi></math>. We can add a second neural network with a self-supervised task. How can we use this to make the robot work in different lighting conditions?</p>
+
+<h3 id="the-architecture-one-encoder-two-heads">The architecture: one encoder, two heads<a class="heading-anchor" href="#the-architecture-one-encoder-two-heads" aria-label="Link to section">#</a></h3>
+
+<p>The network is shaped like a Y: one shared encoder at the bottom, two heads on top.</p>
+
+<figure><div class="fig-frame" data-zoom="assets/y-shaped-ttt.svg" title="Click to enlarge"><img src="assets/y-shaped-ttt.svg" alt="Y-Shaped Test-Time Training: Lab Training vs. Warehouse Deployment" loading="lazy"></div><figcaption>Y-Shaped Test-Time Training: Lab Training vs. Warehouse Deployment</figcaption></figure>
+
+<ul>
+<li><strong>Main head:</strong> turns <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>x</mi></math> into the grasp. Needs labels (the correct grasp), so it can only be trained before deployment.</li>
+<li><strong>Auxiliary head:</strong> solves a self-supervised task on the same <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>x</mi></math>. One that would work well here is to rotate the camera image by 0, 90, 180, or 270 degrees and have the head predict which rotation we applied. We know the answer because we did the rotation ourselves, so no human label is needed, and it can be computed anywhere, also in the warehouse.</li>
+</ul>
+
+<h3 id="in-the-lab">In the lab<a class="heading-anchor" href="#in-the-lab" aria-label="Link to section">#</a></h3>
+
+<p>The encoder and both heads are trained together on the sum of both losses: grasp loss + rotation loss. This step is necessary: an auxiliary head that was never trained gives a large, meaningless error at test time, and its gradient would wreck a latent <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>x</mi></math> that was actually fine.</p>
+
+<h3 id="at-deployment">At deployment<a class="heading-anchor" href="#at-deployment" aria-label="Link to section">#</a></h3>
+
+<p>For every new image captured in the dim warehouse:</p>
+
+<ol>
+<li>Compute the rotation loss on that image (rotate it, let the rotation head predict).</li>
+<li>Take a gradient step on it. This changes the <strong>rotation head and the encoder</strong> through backpropagation; the grasp head stays untouched.</li>
+<li>Run the image through the updated encoder, get a new <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>x</mi></math>, and let the grasp head pick the grasp.</li>
+</ol>
+
+<p>The grasp changes even though the grasp head did not, because its input <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>x</mi></math> changed. Rotation is a sensible task here because recognising edges and shapes in the dark is what the encoder has to relearn, and it is also what you need to tell which way an image is rotated. A low rotation loss works as a measurable stand-in for "the encoder still produces a good <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>x</mi></math>".</p>
+
+<p>Don't imagine the new <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>x</mi></math> as a brightened version of the image. It is a latent vector, a compact numerical summary of the scene (where the object is, its orientation, its edges, and the gripper's position) that the grasp head learned to read in the lab. When the lighting gets dim, the raw pixels shift, so the frozen lab encoder maps the same object to an unusual point in latent space where the grasp head makes mistakes. Taking a gradient step on the rotation loss adjusts the encoder's early visual filters so that edges and shapes show up clearly again, pulling the new <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>x</mi></math> back into the familiar region of latent space that the grasp head already knows how to handle.</p>
+
+<h3 id="choosing-the-auxiliary-task">Choosing the auxiliary task<a class="heading-anchor" href="#choosing-the-auxiliary-task" aria-label="Link to section">#</a></h3>
+
+<p>The self-supervised task has to fail for the same reason the main task fails, otherwise its gradient does not help:</p>
+
+<ul>
+<li><strong>Brightness prediction</strong> would be a bad choice: predicting how bright an image is on average does not make the encoder better at seeing edges. (It also cannot "make the image brighter"; the encoder only changes <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>x</mi></math>.)</li>
+</ul>
+
+<h3 id="keep-or-reset">Keep or reset?<a class="heading-anchor" href="#keep-or-reset" aria-label="Link to section">#</a></h3>
+
+<p>After a test image, we have two choices: reset the encoder back to the lab weights before the next image, or keep the updated weights running forward.</p>
+
+<ul>
+<li><strong>Reset after each image (standard TTT):</strong> Each test frame starts fresh from the lab weights. This is safe when conditions jump around unpredictably, because a noisy gradient on one frame cannot poison future frames. The downside is that the encoder only gets a single image of adaptation signal every time.</li>
+<li><strong>Keep the updated weights (online TTT):</strong> The updated weights from frame <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>t</mi></math> become the starting point for frame <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>t</mi><mo>+</mo><mn>1</mn></math>. Keeping helps when consecutive observations share the same shift (for example, the warehouse stays dim for hours), because the encoder can steadily accumulate adaptation across many frames. However, that is a strong assumption, and online updates come with failure modes: if the lighting suddenly changes, or if the auxiliary gradients are noisy, the network can over-specialise to recent frames and forget what it learned in training. In practice, online TTT usually uses a small learning rate, only a few steps per frame, or periodic resets to prevent drift.</li>
+</ul>
+    </main>
+  </div>
+
+  <button type="button" class="sidebar-unfold-btn" id="unfoldSidebarBtn" aria-label="Show sidebar" aria-expanded="false" title="Show contents">&raquo; Contents</button>
+
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Enlarged diagram">
+    <img id="lightboxImg" src="" alt="">
+  </div>
+
+  <footer class="footer">
+    &copy; 2026 Aaron Leonard Glaser &middot; Last updated December 2026.
+  </footer>
+
+  <script>
+    (function () {
+      // Mobile nav toggle (matches personal_website)
+      var toggle = document.querySelector(".nav-toggle");
+      var menu = document.querySelector(".nav-links");
+      toggle.addEventListener("click", function () {
+        var open = menu.classList.toggle("open");
+        toggle.setAttribute("aria-expanded", open);
+      });
+      menu.addEventListener("click", function (e) {
+        if (e.target.tagName === "A") menu.classList.remove("open");
+      });
+
+      // Reading progress bar
+      var bar = document.getElementById("readProgress");
+      function updateProgress() {
+        var max = document.documentElement.scrollHeight - window.innerHeight;
+        var pct = max > 0 ? Math.min(100, Math.max(0, (window.scrollY / max) * 100)) : 0;
+        bar.style.width = pct + "%";
+      }
+      window.addEventListener("scroll", updateProgress, { passive: true });
+      updateProgress();
+
+      // Scroll-spy active TOC item
+      var tocLinks = Array.prototype.slice.call(document.querySelectorAll("#tocList a"));
+      var headings = tocLinks
+        .map(function (a) { return document.getElementById(a.getAttribute("href").slice(1)); })
+        .filter(Boolean);
+
+      function updateToc() {
+        var scrollPos = window.scrollY + 110;
+        var current = headings[0];
+        for (var i = 0; i < headings.length; i++) {
+          if (headings[i].offsetTop <= scrollPos) current = headings[i];
+        }
+        if (current) {
+          tocLinks.forEach(function (a) {
+            a.classList.toggle("active", a.getAttribute("href") === "#" + current.id);
+          });
+        }
+      }
+      window.addEventListener("scroll", updateToc, { passive: true });
+      updateToc();
+
+      // Collapsible sidebar (persists in localStorage when available)
+      var layout = document.getElementById("pageLayout");
+      var foldBtn = document.getElementById("foldSidebarBtn");
+      var unfoldBtn = document.getElementById("unfoldSidebarBtn");
+      function setSidebarCollapsed(collapsed) {
+        layout.classList.toggle("sidebar-collapsed", collapsed);
+        foldBtn.setAttribute("aria-expanded", String(!collapsed));
+        unfoldBtn.setAttribute("aria-expanded", String(!collapsed));
+        try { localStorage.setItem("blog_sidebar_collapsed", collapsed ? "1" : "0"); } catch (e) {}
+      }
+      foldBtn.addEventListener("click", function () { setSidebarCollapsed(true); });
+      unfoldBtn.addEventListener("click", function () { setSidebarCollapsed(false); });
+      try {
+        if (localStorage.getItem("blog_sidebar_collapsed") === "1") setSidebarCollapsed(true);
+      } catch (e) {}
+
+      // Click-to-zoom lightbox on SVG figures
+      var lb = document.getElementById("lightbox");
+      var lbImg = document.getElementById("lightboxImg");
+      document.querySelectorAll(".fig-frame[data-zoom]").forEach(function (el) {
+        el.addEventListener("click", function () {
+          lbImg.src = el.getAttribute("data-zoom");
+          var img = el.querySelector("img");
+          lbImg.alt = img ? img.alt : "";
+          lb.classList.add("open");
+        });
+      });
+      lb.addEventListener("click", function () { lb.classList.remove("open"); });
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") lb.classList.remove("open");
+      });
+    })();
+  </script>
+</body>
+</html>

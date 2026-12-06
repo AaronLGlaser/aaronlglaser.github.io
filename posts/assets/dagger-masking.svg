@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 355" width="880" height="355">
+  <defs>
+    <style>
+      .title { font: 700 16px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #0F172A; }
+      .sub { font: 500 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #475569; }
+      .row-title { font: 700 13.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #1E293B; }
+      .box-title { font: 700 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+      .small { font: 500 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #475569; }
+      .mono { font: 700 11.5px "SFMono-Regular", Consolas, Menlo, monospace; }
+      .badge { font: 700 10.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    </style>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748B"/>
+    </marker>
+  </defs>
+
+  <rect x="0.5" y="0.5" width="879" height="354" rx="12" fill="#FFFFFF" stroke="#E2E8F0"/>
+  <text x="440" y="30" text-anchor="middle" class="title">Per-Frame Outer-Loss Masking (mₜ): Same Mechanism, Two Uses</text>
+  <text x="440" y="49" text-anchor="middle" class="sub">Inner writes into fast weights W stay ON at every frame. The mask mₜ chooses which frames train the action loss.</text>
+
+  <!-- ROW 1: DAGGER DISTILLATION -->
+  <rect x="24" y="68" width="832" height="122" rx="10" fill="#F8FAFC" stroke="#CBD5E1"/>
+  <text x="42" y="92" class="row-title">1. DAgger Distillation (Learning to Recover from Mistakes)</text>
+
+  <!-- Phase 1A -->
+  <rect x="42" y="104" width="356" height="72" rx="8" fill="#FEF2F2" stroke="#DC2626" stroke-width="1.8"/>
+  <text x="58" y="124" class="box-title" fill="#991B1B">Robot acts (e.g. grips too high, box slips)</text>
+  <rect x="58" y="136" width="136" height="24" rx="5" fill="#FFFBEB" stroke="#D97706"/>
+  <text x="126" y="152" text-anchor="middle" class="badge" fill="#B45309">Inner Write to W: ON</text>
+  <rect x="206" y="136" width="174" height="24" rx="5" fill="#FFFFFF" stroke="#DC2626"/>
+  <text x="293" y="152" text-anchor="middle" class="badge" fill="#DC2626">Outer Loss: OFF (mₜ = 0)</text>
+
+  <!-- Arrow -->
+  <line x1="398" y1="140" x2="462" y2="140" stroke="#64748B" stroke-width="2.2" marker-end="url(#arr-slate)"/>
+  <text x="430" y="128" text-anchor="middle" class="small" style="font-weight:700; fill:#B45309">W holds</text>
+  <text x="430" y="157" text-anchor="middle" class="small" style="font-weight:700; fill:#B45309">mistake</text>
+
+  <!-- Phase 1B -->
+  <rect x="466" y="104" width="372" height="72" rx="8" fill="#ECFDF5" stroke="#059669" stroke-width="1.8"/>
+  <text x="482" y="124" class="box-title" fill="#065F46">Human takes over (grips lower, succeeds)</text>
+  <rect x="482" y="136" width="136" height="24" rx="5" fill="#FFFBEB" stroke="#D97706"/>
+  <text x="550" y="152" text-anchor="middle" class="badge" fill="#B45309">Inner Write to W: ON</text>
+  <rect x="630" y="136" width="190" height="24" rx="5" fill="#FFFFFF" stroke="#059669"/>
+  <text x="725" y="152" text-anchor="middle" class="badge" fill="#059669">Outer Loss: ON (mₜ = 1)</text>
+
+  <!-- ROW 2: ONE-SHOT IMITATION -->
+  <rect x="24" y="208" width="832" height="122" rx="10" fill="#F8FAFC" stroke="#CBD5E1"/>
+  <text x="42" y="232" class="row-title">2. One-Shot Imitation from Video (e.g. Circuit Building)</text>
+
+  <!-- Phase 2A -->
+  <rect x="42" y="244" width="356" height="72" rx="8" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.8"/>
+  <text x="58" y="264" class="box-title" fill="#1E40AF">Human video frames (building an unseen circuit)</text>
+  <rect x="58" y="276" width="136" height="24" rx="5" fill="#FFFBEB" stroke="#D97706"/>
+  <text x="126" y="292" text-anchor="middle" class="badge" fill="#B45309">Inner Write to W: ON</text>
+  <rect x="206" y="276" width="174" height="24" rx="5" fill="#FFFFFF" stroke="#DC2626"/>
+  <text x="293" y="292" text-anchor="middle" class="badge" fill="#DC2626">Outer Loss: OFF (mₜ = 0)</text>
+
+  <!-- Arrow -->
+  <line x1="398" y1="280" x2="462" y2="280" stroke="#64748B" stroke-width="2.2" marker-end="url(#arr-slate)"/>
+  <text x="430" y="268" text-anchor="middle" class="small" style="font-weight:700; fill:#B45309">W holds</text>
+  <text x="430" y="297" text-anchor="middle" class="small" style="font-weight:700; fill:#B45309">demo plan</text>
+
+  <!-- Phase 2B -->
+  <rect x="466" y="244" width="372" height="72" rx="8" fill="#ECFDF5" stroke="#059669" stroke-width="1.8"/>
+  <text x="482" y="264" class="box-title" fill="#065F46">Robot execution frames (rebuilding the circuit)</text>
+  <rect x="482" y="276" width="136" height="24" rx="5" fill="#FFFBEB" stroke="#D97706"/>
+  <text x="550" y="292" text-anchor="middle" class="badge" fill="#B45309">Inner Write to W: ON</text>
+  <rect x="630" y="276" width="190" height="24" rx="5" fill="#FFFFFF" stroke="#059669"/>
+  <text x="725" y="292" text-anchor="middle" class="badge" fill="#059669">Outer Loss: ON (mₜ = 1)</text>
+</svg>

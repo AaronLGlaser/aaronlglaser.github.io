@@ -9,7 +9,7 @@
    ========================================================================== */
 
 window.SITE = {
-  showDraftMarkers: true,
+  showDraftMarkers: false,
 
   profile: {
     name: "Aaron Leonard Glaser",
@@ -45,7 +45,15 @@ window.SITE = {
   // { date: "2026-12", title: "Post title", url: "posts/my-post.html",
   //   summary: "One- or two-sentence summary.", tags: ["robot memory"] }
   blogNote: "First post coming soon.",
-  blog: [],
+  blog: [
+    {
+      date: "2026-12",
+      title: "A Beginner's Guide to Test-Time Training and Its Applications to Robot Memory",
+      url: "posts/test-time-training.html",
+      summary: "An intuitive walkthrough of RoboTTT fast-weight memory layers and Y-shaped test-time adaptation for robotics.",
+      tags: ["robot memory", "test-time training", "embodied AI"],
+    },
+  ],
 
   // ---- Publications: leave empty until a paper is confirmed --------------
   // Example entry:
