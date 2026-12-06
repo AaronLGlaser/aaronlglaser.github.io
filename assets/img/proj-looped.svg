@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" font-family="Trebuchet MS,Helvetica,sans-serif"><rect width="480" height="300" fill="#fbfcfe"/><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#33415c"/></marker></defs><text x="24" y="34" font-size="15" font-weight="700" fill="#1f2a44">Depth through iteration, not parameters</text>
+<line x1="230" y1="60" x2="230" y2="262" stroke="#e5e7eb" stroke-width="2"/>
+<g font-size="12" text-anchor="middle" fill="#1f2a44">
+<text x="110" y="66" fill="#4b5563">standard: L distinct layers</text>
+<rect x="60" y="80" width="100" height="26" rx="4" fill="#e6ecf8" stroke="#9fb3db"/><text x="110" y="97">layer 4</text><rect x="60" y="114" width="100" height="26" rx="4" fill="#e6ecf8" stroke="#9fb3db"/><text x="110" y="131">layer 3</text><rect x="60" y="148" width="100" height="26" rx="4" fill="#e6ecf8" stroke="#9fb3db"/><text x="110" y="165">layer 2</text><rect x="60" y="182" width="100" height="26" rx="4" fill="#e6ecf8" stroke="#9fb3db"/><text x="110" y="199">layer 1</text>
+<text x="110" y="240" fill="#4b5563">params grow with L</text>
+<text x="350" y="66" fill="#4b5563">looped: one shared block, T times</text>
+<rect x="290" y="124" width="120" height="44" rx="6" fill="#fff1e6" stroke="#f0a771"/><text x="350" y="151">shared block</text>
+<path d="M410 146 C 462 146, 462 92, 350 92 C 300 92, 282 102, 292 120" fill="none" stroke="#c2410c" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="452" y="90" fill="#c2410c">x T</text>
+<line x1="350" y1="212" x2="350" y2="172" stroke="#33415c" stroke-width="2" marker-end="url(#a)"/><text x="350" y="226">tokens</text>
+<text x="350" y="252" fill="#4b5563">params fixed, compute grows with T</text>
+</g>
+</svg>

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" font-family="Trebuchet MS,Helvetica,sans-serif"><rect width="480" height="300" fill="#fbfcfe"/><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#33415c"/></marker></defs><text x="24" y="34" font-size="15" font-weight="700" fill="#1f2a44">Scheduling check-ins on a frozen policy</text>
+<line x1="50" y1="240" x2="450" y2="240" stroke="#33415c" stroke-width="2" marker-end="url(#a)"/>
+<line x1="50" y1="240" x2="50" y2="56" stroke="#33415c" stroke-width="2" marker-end="url(#a)"/>
+<text x="446" y="258" font-size="12" text-anchor="end" fill="#4b5563">time</text>
+<text x="60" y="64" font-size="12" fill="#4b5563">cost of delaying an intervention</text>
+<path d="M50 238 C 150 236, 230 205, 290 150 S 400 60, 440 62 L 440 100 C 400 110, 330 180, 290 190 S 150 236, 50 238 z" fill="#c2410c" opacity=".12"/>
+<path d="M50 236 C 150 234, 230 208, 290 170 S 400 80, 440 78" fill="none" stroke="#c2410c" stroke-width="3"/>
+<g stroke="#00369f" stroke-width="2">
+<line x1="120" y1="240" x2="120" y2="226"/><line x1="200" y1="240" x2="200" y2="216"/><line x1="262" y1="240" x2="262" y2="192"/><line x1="310" y1="240" x2="310" y2="156"/><line x1="346" y1="240" x2="346" y2="126"/><line x1="378" y1="240" x2="378" y2="104"/>
+</g>
+<g fill="#00369f"><circle cx="120" cy="226" r="4"/><circle cx="200" cy="216" r="4"/><circle cx="262" cy="192" r="4"/><circle cx="310" cy="156" r="4"/><circle cx="346" cy="126" r="4"/><circle cx="378" cy="104" r="4"/></g>
+<text x="250" y="282" font-size="12" text-anchor="middle" fill="#00369f">check in more often as uncertainty and delay cost grow</text>
+</svg>
