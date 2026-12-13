@@ -152,6 +152,28 @@ img { max-width: 100%; display: block; }
 .timeline .where { color: #444; }
 .timeline .note { color: var(--muted); font-size: .92em; }
 
+/* other interests */
+.interests { list-style: none; margin: 0; padding: 0; display: grid; gap: .6em; }
+.interests li {
+  background: var(--soft); border-radius: 6px; padding: .7em .95em;
+}
+.interest-head { display: flex; align-items: baseline; gap: .6em; }
+.interest-icon { flex: none; font-size: 1.05em; }
+.interests b { color: #222; }
+.interest-gallery {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .6em; margin-top: .75em;
+}
+.interest-photo {
+  display: block; overflow: hidden; border-radius: 4px;
+  box-shadow: 0 1px 4px rgba(0,0,0,.12); background: #fff;
+}
+.interest-photo img {
+  width: 100%; aspect-ratio: 4 / 3; object-fit: cover;
+  transition: transform .2s ease;
+}
+.interest-photo:hover img { transform: scale(1.04); }
+
 /* draft markers */
 .draft {
   display: inline-block; font-size: .68em; font-style: normal; font-weight: 600;
@@ -194,4 +216,5 @@ img { max-width: 100%; display: block; }
 @media (max-width: 640px) {
   .paper-box { grid-template-columns: 1fr; gap: 1.2em; }
   .timeline li, .blog-item { grid-template-columns: 1fr; gap: 0; }
+  .interest-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

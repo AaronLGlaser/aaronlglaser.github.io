@@ -117,5 +117,20 @@ window.SITE = {
     { when: "Sep 2024 – Aug 2027", title: "B.Sc. in Computer Science", where: "ETH Zürich, Switzerland", note: "Expected Aug 2027. Coursework in machine learning, algorithms and data structures, computer networks, probability and statistics, and systems programming." },
   ],
 
+  // ---- Other interests ---------------------------------------------------
+  interests: [
+    { title: "Ping Pong", text: "I love playing Ping Pong and am always up for a match." },
+    {
+      title: "Spicy food",
+      text: "I am a big fan of spicy food, here is some of the great food I found during the last months : )",
+      images: [
+        { src: "assets/img/spicy%20food/mmexport1787916689383.jpg", alt: "Spicy hot pot with chili broth and sliced beef" },
+        { src: "assets/img/spicy%20food/IMG_20261125_111008096.jpg", alt: "Spicy noodles with red chilies and crushed peanuts" },
+        { src: "assets/img/spicy%20food/IMG_20261130_185750165.jpg", alt: "Mala xiangguo with dried chilies, potatoes, mushrooms, and noodles" },
+        { src: "assets/img/spicy%20food/wx_camera_1791800907092.jpg", alt: "Spicy chili chicken (laziji) with rice", pos: "center 65%" },
+      ],
+    },
+  ],
+
   footer: "Last updated December 2026.",
 };

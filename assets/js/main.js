@@ -45,7 +45,7 @@
 
   sections.push(`
     <section class="section" id="about">
-      <h2>👋 Hi there!</h2>
+      <h2>Hi there!</h2>
       ${S.about.map((t) => `<p>${t}</p>`).join("")}
       ${(S.logos || []).length ? `<div class="logos">${S.logos.map((l) => `
         <a class="logo" href="${l.url}" target="_blank" rel="noopener" title="${l.alt}">
@@ -56,7 +56,7 @@
 
   sections.push(`
     <section class="section" id="blog">
-      <h2>✍️ Blog Posts</h2>
+      <h2>Blog Posts</h2>
       ${(S.blog && S.blog.length)
         ? `<ul class="blog-list">${S.blog.map((post) => `
           <li class="blog-item">
@@ -86,10 +86,22 @@
       </div>
     </div>`;
 
+  sections.push(`
+    <section class="section" id="education">
+      <h2>Education &amp; Experience</h2>
+      <ul class="timeline">
+        ${S.education.map((e) => `
+          <li>
+            <div class="when">${e.when}${draftTag(e.draft)}</div>
+            <div class="what"><b>${e.title}</b><br><span class="where">${e.where}</span>${e.note ? `<br><span class="note">${e.note}</span>` : ""}</div>
+          </li>`).join("")}
+      </ul>
+    </section>`);
+
   if (S.publications.length) {
     sections.push(`
       <section class="section" id="publications">
-        <h2>📝 Publications</h2>
+        <h2>Publications</h2>
         ${S.publications.map((x) => card(x, true)).join("")}
       </section>`);
   } else {
@@ -99,22 +111,30 @@
 
   sections.push(`
     <section class="section" id="projects">
-      <h2>🛠️ Projects</h2>
+      <h2>Projects</h2>
       <p class="lead-note">Ongoing research, course projects, and engineering work.</p>
       ${S.projects.map((x) => card(x, false)).join("")}
     </section>`);
 
-  sections.push(`
-    <section class="section" id="education">
-      <h2>🎓 Education &amp; Experience</h2>
-      <ul class="timeline">
-        ${S.education.map((e) => `
-          <li>
-            <div class="when">${e.when}${draftTag(e.draft)}</div>
-            <div class="what"><b>${e.title}</b><br><span class="where">${e.where}</span>${e.note ? `<br><span class="note">${e.note}</span>` : ""}</div>
-          </li>`).join("")}
-      </ul>
-    </section>`);
+  if (S.interests && S.interests.length) {
+    sections.push(`
+      <section class="section" id="interests">
+        <h2>Other Interests</h2>
+        <ul class="interests">
+          ${S.interests.map((i) => `
+            <li>
+              <div class="interest-head">
+                ${i.emoji ? `<span class="interest-icon" aria-hidden="true">${i.emoji}</span>` : ""}
+                <div><b>${i.title}.</b> ${i.text}</div>
+              </div>
+              ${(i.images && i.images.length) ? `<div class="interest-gallery">${i.images.map((img) => `
+                <a class="interest-photo" href="${img.src}" target="_blank" rel="noopener">
+                  <img src="${img.src}" alt="${img.alt || i.title}" loading="lazy"${img.pos ? ` style="object-position:${img.pos}"` : ""}>
+                </a>`).join("")}</div>` : ""}
+            </li>`).join("")}
+        </ul>
+      </section>`);
+  }
 
   $("#content").innerHTML = sections.join("");
   $("#footer").innerHTML = `© ${new Date().getFullYear()} ${p.name} · ${S.footer} · Design inspired by <a href="https://github.com/RayeRen/acad-homepage.github.io">AcadHomepage</a>.`;
