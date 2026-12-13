@@ -29,7 +29,7 @@ window.SITE = {
 
   // ---- About ("Hi there") (HTML allowed) ---------------------------------
   about: [
-    `I am a Bachelor's student in Computer Science at <a href="https://ethz.ch">ETH Zürich</a>, currently on an exchange semester at <a href="https://www.tsinghua.edu.cn/en/">Tsinghua University</a> in Beijing. There I work as a research assistant in the embodied AI group of Prof. Chao Yu (于超), studying vision-language-action (VLA) models, sim2real transfer, and other topics in Embodied AI.`,
+    `I am a Bachelor's student in Computer Science at <a href="https://ethz.ch">ETH Zürich</a>, currently on an exchange semester in the <a href="https://iiis.tsinghua.edu.cn/en/">Institute for Interdisciplinary Information Sciences (IIIS)</a> at <a href="https://www.tsinghua.edu.cn/en/">Tsinghua University</a> in Beijing. There I work as a research assistant in the embodied AI group of Prof. Chao Yu (于超), studying vision-language-action (VLA) models, sim2real transfer, and other topics in Embodied AI.`,
     `My main research interest is <strong>robot memory</strong>: how embodied agents remember what they have seen, done, and learned over long horizons (tracking object states, past interactions, and user preferences), retrieve what matters during execution, and update memory as the world changes. Alongside embodied AI and steerable robot policies, I also work on <strong>efficient language-model inference</strong>, including speculative decoding with block-diffusion drafters.`,
     `I am currently looking for a <strong>Bachelor's thesis</strong> (from early 2027) in robot memory, embodied AI, robot learning, or efficient inference. Feel free to reach out.`,
   ],
@@ -112,7 +112,7 @@ window.SITE = {
   // ---- Education & experience --------------------------------------------
   education: [
     { when: "Sep 2026 – Feb 2027", title: "Research Assistant, Embodied AI", where: "Lab of Prof. Chao Yu (于超), Tsinghua University, Beijing", note: "Vision-language-action (VLA) models, instruction following, sim2real transfer, and PPO policy evaluation." },
-    { when: "Sep 2026 – Feb 2027", title: "Exchange Semester", where: "Tsinghua University, Beijing", note: "Coursework in Embodied AI and Introduction to Big Data Systems." },
+    { when: "Sep 2026 – Feb 2027", title: "Exchange Semester", where: "<a href=\"https://iiis.tsinghua.edu.cn/en/\">Institute for Interdisciplinary Information Sciences (IIIS)</a>, Tsinghua University, Beijing", note: "Coursework in Embodied AI and Introduction to Big Data Systems." },
     { when: "Jul 2025 – Sep 2026", title: "Software Engineer / Safety Lead", where: "<a href=\"https://www.ethrobotics.ch/\">ETH Robotics Club</a>, Autonomous Drone Racing", note: "Ground-station software, ROS 2 topic ingestion, and telemetry aggregation for flight testing." },
     { when: "Sep 2024 – Aug 2027", title: "B.Sc. in Computer Science", where: "ETH Zürich, Switzerland", note: "Expected Aug 2027. Coursework in machine learning, algorithms and data structures, computer networks, probability and statistics, and systems programming." },
   ],
