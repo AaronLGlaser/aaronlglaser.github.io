@@ -30,7 +30,7 @@ window.SITE = {
   // ---- About ("Hi there") (HTML allowed) ---------------------------------
   about: [
     `I am a Bachelor's student in Computer Science at <a href="https://ethz.ch">ETH Zürich</a>, currently on an exchange semester in the <a href="https://iiis.tsinghua.edu.cn/en/">Institute for Interdisciplinary Information Sciences (IIIS)</a> at <a href="https://www.tsinghua.edu.cn/en/">Tsinghua University</a> in Beijing. There I work as a research assistant in the embodied AI group of Prof. Chao Yu (于超), studying vision-language-action (VLA) models, sim2real transfer, and other topics in Embodied AI.`,
-    `My main research interest is <strong>robot memory</strong>: how embodied agents remember what they have seen, done, and learned over long horizons (tracking object states, past interactions, and user preferences), retrieve what matters during execution, and update memory as the world changes. Alongside embodied AI and steerable robot policies, I also work on <strong>efficient language-model inference</strong>, including speculative decoding with block-diffusion drafters.`,
+    `My main research interest is <strong>robot memory</strong>: how embodied agents remember what they have seen, done, and learned over long horizons (tracking object states, past interactions, and user preferences), retrieve what matters during execution, and update memory as the world changes. Alongside embodied AI, I also work on <strong>efficient language-model inference</strong>.`,
     `I am currently looking for a <strong>Bachelor's thesis</strong> (from early 2027) in robot memory, embodied AI, robot learning, or efficient inference. Feel free to reach out.`,
   ],
 
@@ -65,35 +65,6 @@ window.SITE = {
   // status: "ongoing" | "exploration" | "completed"
   // kind:   "Research project" | "Research exploration" | "Course project" | "Engineering project"
   projects: [
-    {
-      badge: "Research · Tsinghua",
-      kind: "Research project",
-      status: "ongoing",
-      title: "Steerable VLA Policies: Switching Instructions Mid-Execution",
-      context: "Embodied AI group of Prof. Chao Yu, Tsinghua University",
-      image: "assets/img/proj-steer.svg",
-      links: [],
-      draft: true,
-      bullets: [
-        "<b>Question.</b> A robot is executing one instruction when a human replaces it with another. Does the VLA policy notice, respond at an appropriate moment, and transition to the new task safely?",
-        "<b>Failure modes studied.</b> (1) the new instruction is ignored in favour of a visual shortcut; (2) it is understood but the current physical state makes the switch awkward or unsafe; (3) the response is correct at first but fails later in the rollout.",
-        "<b>Directions.</b> Building on ideas such as ReSteer and conditional mutual information, I am exploring outcome-aware selection of switch states and synthetic task-switch transitions for policy fine-tuning.",
-      ],
-    },
-    {
-      badge: "Efficient AI",
-      kind: "Course project",
-      status: "ongoing",
-      title: "Stop-Exact Lossy Verification (SELV) for Speculative Decoding with Block-Diffusion Drafters",
-      context: "DFlash (block-diffusion drafter) → Qwen3-8B",
-      image: "assets/img/proj-selv.svg",
-      links: [],
-      bullets: [
-        "<b>Problem.</b> Lossy speculative decoding accepts plausible mismatched draft tokens from a fast drafter (such as DFlash) to raise acceptance rates without retraining. However, relaxed verification overrides stop tokens like <code>&lt;/think&gt;</code> and <code>&lt;|eos|&gt;</code>, making completions about 1.54x longer on average and wiping out wall-clock speedups.",
-        "<b>Method (SELV).</b> A training-free, zero-hyperparameter wrapper for any lossy verifier that splits each step into two stages: (1) decide stop vs. continue via exact binary speculative sampling on the target stop-token mass, and (2) verify inside the chosen branch (exact when stopping, relaxed only over renormalized non-stop tokens when continuing).",
-        "<b>Guarantee &amp; evaluation.</b> Preserves every stop token's exact target probability at any fixed prefix with zero extra forward passes. Evaluating fixed-prefix stop-rate exactness alongside end-to-end length, latency, and accuracy on DFlash → Qwen3-8B (wrapping NSD and AdaptiveSpec) on GSM8K and MATH-500.",
-      ],
-    },
     {
       badge: "Robotics · ETH",
       kind: "Engineering project",
