@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 422" width="880" height="422">
+  <defs>
+    <style>
+      .title { font: 700 16px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #0F172A; }
+      .sub { font: 500 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #475569; }
+      .label { font: 700 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #1E293B; }
+      .small { font: 500 11.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #475569; }
+      .mono { font: 600 11px "SFMono-Regular", Consolas, Menlo, monospace; fill: #334155; }
+      .badge { font: 700 10px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; letter-spacing: 0.04em; }
+      .edge { font: 600 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #334155; }
+    </style>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0F766E"/>
+    </marker>
+  </defs>
+
+  <!-- Card frame -->
+  <rect x="0.5" y="0.5" width="879" height="421" rx="12" fill="#FFFFFF" stroke="#E2E8F0"/>
+
+  <!-- Header -->
+  <text x="440" y="30" text-anchor="middle" class="title">Lento-Dex Closed-Loop Architecture</text>
+  <text x="440" y="49" text-anchor="middle" class="sub">Reuses Lento 1.0's VLM, RPent runtime, and Molmo grounding; adds a dexterous interface and 500 Hz synergy controller.</text>
+
+  <!-- Legend -->
+  <rect x="274" y="62" width="14" height="12" rx="3" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.5"/>
+  <text x="295" y="72" class="small">Reused from Lento 1.0</text>
+  <rect x="454" y="62" width="14" height="12" rx="3" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.8"/>
+  <text x="475" y="72" class="small">New in Lento-Dex</text>
+
+  <!-- ROW 1: Policy -> RPent -> Dexterous Interface -->
+  <rect x="28" y="94" width="210" height="84" rx="8" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.8"/>
+  <text x="133" y="120" text-anchor="middle" class="label" style="fill:#1D4ED8">Lento-Dex Policy</text>
+  <text x="133" y="140" text-anchor="middle" class="small">27B VLM + LoRA</text>
+  <text x="133" y="158" text-anchor="middle" class="small">~1 decision per 30-60 s</text>
+
+  <rect x="318" y="94" width="194" height="84" rx="8" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.8"/>
+  <text x="415" y="122" text-anchor="middle" class="label" style="fill:#1D4ED8">RPent Runtime</text>
+  <text x="415" y="142" text-anchor="middle" class="small">runs one Python cell</text>
+  <text x="415" y="159" text-anchor="middle" class="small">records trajectory</text>
+
+  <rect x="576" y="94" width="276" height="84" rx="8" fill="#F0FDFA" stroke="#0F766E" stroke-width="2.2"/>
+  <rect x="803" y="102" width="40" height="17" rx="4" fill="#CCFBF1" stroke="#0F766E" stroke-width="1"/>
+  <text x="823" y="114" text-anchor="middle" class="badge" fill="#0F766E">NEW</text>
+  <text x="702" y="119" text-anchor="middle" class="label" style="fill:#115E59">Dexterous Interface I*<tspan dy="3" font-size="9.5">dex</tspan></text>
+  <text x="714" y="142" text-anchor="middle" class="mono">ground, move_pose, move_delta,</text>
+  <text x="714" y="160" text-anchor="middle" class="mono"><tspan font-weight="700" fill="#0F766E">set_grasp</tspan>, finish</text>
+
+  <!-- Horizontal arrows Row 1 -->
+  <line x1="238" y1="136" x2="314" y2="136" stroke="#475569" stroke-width="1.8" marker-end="url(#arr-slate)"/>
+  <text x="276" y="127" text-anchor="middle" class="edge">code cell</text>
+  <line x1="512" y1="136" x2="572" y2="136" stroke="#475569" stroke-width="1.8" marker-end="url(#arr-slate)"/>
+
+  <!-- ROW 2: Molmo Grounding & Synergy Controller -->
+  <rect x="318" y="220" width="194" height="78" rx="8" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.8"/>
+  <text x="415" y="250" text-anchor="middle" class="label" style="fill:#1D4ED8">Molmo Grounding</text>
+  <text x="415" y="270" text-anchor="middle" class="small">text query &#8594; pixel &#8594; 3D</text>
+
+  <rect x="576" y="220" width="276" height="78" rx="8" fill="#F0FDFA" stroke="#0F766E" stroke-width="2.2"/>
+  <rect x="803" y="228" width="40" height="17" rx="4" fill="#CCFBF1" stroke="#0F766E" stroke-width="1"/>
+  <text x="823" y="240" text-anchor="middle" class="badge" fill="#0F766E">NEW</text>
+  <text x="702" y="245" text-anchor="middle" class="label" style="fill:#115E59">Synergy Controller</text>
+  <text x="714" y="266" text-anchor="middle" class="small">500 Hz, stops on contact</text>
+  <text x="714" y="283" text-anchor="middle" class="small">force-limited squeeze</text>
+
+  <!-- Connectors Row 1 -> Row 2 -->
+  <line x1="714" y1="178" x2="714" y2="216" stroke="#0F766E" stroke-width="2" marker-end="url(#arr-teal)"/>
+  <path d="M 616 178 L 616 199 L 415 199 L 415 216" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#arr-slate)"/>
+  <rect x="470" y="189" width="88" height="18" rx="4" fill="#FFFFFF"/>
+  <text x="514" y="202" text-anchor="middle" class="edge">text targets</text>
+
+  <!-- ROW 3: MuJoCo Scene -->
+  <rect x="576" y="330" width="276" height="68" rx="8" fill="#F8FAFC" stroke="#64748B" stroke-width="1.8"/>
+  <text x="714" y="358" text-anchor="middle" class="label">MuJoCo Scene</text>
+  <text x="714" y="378" text-anchor="middle" class="small">Allegro hand, objects, cameras</text>
+
+  <!-- Connector Row 2 -> Row 3 -->
+  <line x1="714" y1="298" x2="714" y2="326" stroke="#0F766E" stroke-width="2" marker-end="url(#arr-teal)"/>
+
+  <!-- Feedback loop: MuJoCo Scene -> Lento-Dex Policy -->
+  <path d="M 576 364 L 133 364 L 133 182" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#arr-slate)"/>
+  <rect x="205" y="352" width="302" height="24" rx="5" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>
+  <text x="356" y="368" text-anchor="middle" class="edge">2 camera images, tactile receipts, text history</text>
+</svg>

@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lento-Dex: Teaching a Code-Writing Robot Policy to Use a Dexterous Hand | Aaron Leonard Glaser</title>
+  <meta name="description" content="Adapting the 27B Lento 1.0 code-writing robot policy to control a 16-joint Allegro hand in MuJoCo by swapping one primitive, adding a 500 Hz synergy controller, and fine-tuning with LoRA and DAgger.">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/blog.css">
+  <style>
+    .nav-toggle { margin-left: auto; }
+    .article pre {
+      background: var(--soft);
+      border: 1px solid #dde1e7;
+      border-radius: 5px;
+      padding: 0.9em 1.15em;
+      margin: 0.9em 0 1.25em;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 0.84em;
+      line-height: 1.55;
+      color: #1f2937;
+    }
+    .article pre code {
+      background: none;
+      border: 0;
+      padding: 0;
+      font-size: inherit;
+      color: inherit;
+    }
+    .tok-c { color: #64748b; font-style: italic; }
+    .tok-s { color: #0f766e; }
+    .tok-k { color: #224b8d; font-weight: 600; }
+    .tok-n { color: #9a3412; }
+    .table-caption {
+      font-size: 0.88em;
+      color: var(--muted);
+      margin: 1.3em 0 0.45em;
+      line-height: 1.48;
+    }
+    .table-caption strong { color: #222; }
+    .table-subhead {
+      font-size: 0.9em;
+      font-weight: 700;
+      color: #2c2f33;
+      margin: 0.85em 0 0.35em;
+    }
+    .table-note {
+      font-size: 0.84em;
+      color: var(--muted);
+      margin: -0.75em 0 1.35em;
+      line-height: 1.5;
+    }
+    table th.num, table td.num { text-align: center; white-space: nowrap; }
+    table th.group { text-align: center; background: #eef1f6; }
+    .fig-narrow img { max-width: 680px; }
+  </style>
+</head>
+<body>
+  <header class="masthead">
+    <nav class="masthead__inner">
+      <a class="site-title" href="../index.html">Homepage</a>
+      <ul class="nav-links">
+        <li><a href="../index.html#about">About Me</a></li>
+        <li><a href="../index.html#blog" class="active">Blog</a></li>
+        <li><a href="../index.html#projects">Projects</a></li>
+        <li><a href="../index.html#education">Education</a></li>
+      </ul>
+      <button class="nav-toggle" aria-label="Toggle menu" aria-expanded="false">
+        <span></span><span></span><span></span>
+      </button>
+    </nav>
+    <div class="read-progress" id="readProgress"></div>
+  </header>
+
+  <div class="layout" id="pageLayout">
+    <aside class="sidebar" id="sidebar">
+      <div class="author-card">
+        <div class="author-name"><a href="../index.html">Aaron Leonard Glaser</a></div>
+        <div class="author-affil">ETH Zürich</div>
+        <ul class="author-links">
+          <li>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 .2a8 8 0 0 0-2.5 15.6c.4.1.5-.2.5-.4v-1.4c-2.2.5-2.7-1-2.7-1-.4-.9-.9-1.2-.9-1.2-.7-.5.1-.5.1-.5.8.1 1.2.8 1.2.8.7 1.2 1.9.9 2.3.7.1-.5.3-.9.5-1.1-1.8-.2-3.6-.9-3.6-4 0-.9.3-1.6.8-2.1-.1-.2-.4-1 .1-2.1 0 0 .7-.2 2.2.8a7.6 7.6 0 0 1 4 0c1.5-1 2.2-.8 2.2-.8.4 1.1.2 1.9.1 2.1.5.6.8 1.3.8 2.1 0 3.1-1.9 3.8-3.6 4 .3.3.6.8.6 1.5v2.2c0 .2.1.5.6.4A8 8 0 0 0 8 .2z"/></svg>
+            <a href="https://github.com/AaronCodesPython" target="_blank" rel="noopener">GitHub</a>
+          </li>
+          <li>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M12.6 1.5h2.3l-5 5.7 5.9 7.8h-4.6l-3.6-4.7-4.1 4.7H1.2l5.3-6.1L.9 1.5h4.7l3.3 4.3 3.7-4.3zm-.8 12.1h1.3L4.7 2.8H3.3l8.5 10.8z"/></svg>
+            <a href="https://x.com/AaronGHG787" target="_blank" rel="noopener">X</a>
+          </li>
+          <li>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="1" width="14" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M4 6.5h1.8V12H4zM4.9 3.6a1 1 0 1 1 0 2 1 1 0 0 1 0-2zM7.2 6.5H9v.8c.3-.5 1-1 2-1 1.6 0 2 1 2 2.4V12h-1.8V9.1c0-.7-.1-1.3-.9-1.3S9 8.4 9 9.1V12H7.2z"/></svg>
+            <a href="https://www.linkedin.com/in/aaron-leonard-glaser/" target="_blank" rel="noopener">LinkedIn</a>
+          </li>
+        </ul>
+      </div>
+
+      <nav aria-label="Table of contents">
+        <div class="toc-header">
+          <div class="toc-title">On this page</div>
+          <button type="button" class="sidebar-fold-btn" id="foldSidebarBtn" aria-label="Hide sidebar" aria-expanded="true" title="Hide sidebar">&laquo; Hide</button>
+        </div>
+        <ul class="toc-list" id="tocList">
+          <li class="toc-h2"><a href="#about-lento">About Lento</a></li>
+          <li class="toc-h2"><a href="#the-smallest-interface-that-works">The Smallest Interface That Works</a></li>
+          <li class="toc-h3"><a href="#minimal-prompt-edits">Minimal prompt edits</a></li>
+          <li class="toc-h3"><a href="#what-a-real-rollout-looks-like">What a real rollout looks like</a></li>
+          <li class="toc-h2"><a href="#closing-the-fingers-at-500-hz">Closing the Fingers at 500 Hz</a></li>
+          <li class="toc-h3"><a href="#simulation-setup">Simulation setup</a></li>
+          <li class="toc-h3"><a href="#wiring-into-lentos-stack">Wiring into Lento's stack</a></li>
+          <li class="toc-h3"><a href="#three-training-tasks">Three training tasks</a></li>
+          <li class="toc-h2"><a href="#training">Training</a></li>
+          <li class="toc-h3"><a href="#scripted-teacher">Scripted teacher</a></li>
+          <li class="toc-h3"><a href="#the-dataset">The dataset</a></li>
+          <li class="toc-h3"><a href="#lora">LoRA</a></li>
+          <li class="toc-h3"><a href="#dagger-round">DAgger round</a></li>
+          <li class="toc-h2"><a href="#results">Results</a></li>
+          <li class="toc-h3"><a href="#held-out-setups-of-the-training-tasks">1. Held-out setups of the training tasks</a></li>
+          <li class="toc-h3"><a href="#zero-shot-hand-tasks">2. Zero-shot hand tasks</a></li>
+          <li class="toc-h3"><a href="#did-it-forget-how-to-use-a-gripper">3. Did it forget how to use a gripper?</a></li>
+          <li class="toc-h3"><a href="#new-goals-and-composition-work-new-shapes-do-not">New goals and composition vs. new shapes</a></li>
+          <li class="toc-h2"><a href="#simulation-limitations">Simulation Limitations</a></li>
+          <li class="toc-h2"><a href="#what-to-try-next">What to Try Next</a></li>
+          <li class="toc-h2"><a href="#other-details">Other Details</a></li>
+        </ul>
+      </nav>
+    </aside>
+
+    <main class="article">
+      <a class="back-link" href="../index.html#blog">&larr; Back to Blog</a>
+
+      <header class="post-header">
+        <h1>Lento-Dex: Teaching a Code-Writing Robot Policy to Use a Dexterous Hand</h1>
+        <div class="post-meta">
+          <span>December 2026</span>
+          <span class="dot">&middot;</span>
+          <span>Aaron Leonard Glaser</span>
+          <span class="dot">&middot;</span>
+          <span>12 min read</span>
+          <span class="dot">&middot;</span>
+          <a href="https://github.com/AaronLGlaser/dexterous_lento" target="_blank" rel="noopener">GitHub repo</a>
+        </div>
+        <div class="tags">
+          <span class="tag">dexterous manipulation</span>
+          <span class="tag">embodied AI</span>
+          <span class="tag">VLA</span>
+          <span class="tag">LoRA</span>
+          <span class="tag">MuJoCo</span>
+        </div>
+      </header>
+
+      <details class="mobile-toc">
+        <summary>On this page</summary>
+        <ul class="toc-list">
+          <li class="toc-h2"><a href="#about-lento">About Lento</a></li>
+          <li class="toc-h2"><a href="#the-smallest-interface-that-works">The Smallest Interface That Works</a></li>
+          <li class="toc-h3"><a href="#minimal-prompt-edits">Minimal prompt edits</a></li>
+          <li class="toc-h3"><a href="#what-a-real-rollout-looks-like">What a real rollout looks like</a></li>
+          <li class="toc-h2"><a href="#closing-the-fingers-at-500-hz">Closing the Fingers at 500 Hz</a></li>
+          <li class="toc-h3"><a href="#simulation-setup">Simulation setup</a></li>
+          <li class="toc-h3"><a href="#wiring-into-lentos-stack">Wiring into Lento's stack</a></li>
+          <li class="toc-h3"><a href="#three-training-tasks">Three training tasks</a></li>
+          <li class="toc-h2"><a href="#training">Training</a></li>
+          <li class="toc-h3"><a href="#scripted-teacher">Scripted teacher</a></li>
+          <li class="toc-h3"><a href="#the-dataset">The dataset</a></li>
+          <li class="toc-h3"><a href="#lora">LoRA</a></li>
+          <li class="toc-h3"><a href="#dagger-round">DAgger round</a></li>
+          <li class="toc-h2"><a href="#results">Results</a></li>
+          <li class="toc-h3"><a href="#held-out-setups-of-the-training-tasks">1. Held-out setups of the training tasks</a></li>
+          <li class="toc-h3"><a href="#zero-shot-hand-tasks">2. Zero-shot hand tasks</a></li>
+          <li class="toc-h3"><a href="#did-it-forget-how-to-use-a-gripper">3. Did it forget how to use a gripper?</a></li>
+          <li class="toc-h3"><a href="#new-goals-and-composition-work-new-shapes-do-not">New goals and composition vs. new shapes</a></li>
+          <li class="toc-h2"><a href="#simulation-limitations">Simulation Limitations</a></li>
+          <li class="toc-h2"><a href="#what-to-try-next">What to Try Next</a></li>
+          <li class="toc-h2"><a href="#other-details">Other Details</a></li>
+        </ul>
+      </details>
+
+      <p><a href="https://lento-1.github.io/" target="_blank" rel="noopener">Lento 1.0</a> is a 27B vision-language robot policy that controls a simple two-finger gripper by writing short Python cells against five tool calls. We wanted to see how little we have to change to run that same policy on a 16-joint Allegro hand in simulation.</p>
+
+      <aside class="info-box">
+        <p><strong>TLDR:</strong> Swap one tool call (<code>set_gripper</code> &rarr; <code>set_grasp</code>), put a fast 500 Hz finger controller underneath so the model never touches joint angles, rewrite nine gripper-specific passages in the system prompt, and fine-tune with LoRA (plus one DAgger round) on eight consumer RTX 3090 GPUs. Everything else stays the same.</p>
+        <p><strong>Results:</strong> After DAgger, our policy solves <strong>32 of 35</strong> held-out episodes of the training tasks (23 before DAgger on the same episodes), and <strong>14 of 30</strong> episodes on six tasks it was never trained on, against 5 of 30 for the original Lento controlling the same hand. New goals and two-grasp sequences with known objects work well (12 of 15); new object shapes mostly do not (2 of 15). On LIBERO with the normal gripper, our policy keeps most of its skill (11 of 20 against 13 of 20).</p>
+      </aside>
+
+      <p>We test the resulting policy on held-out setups of the three training tasks, on six zero-shot tasks it has never seen (new objects, new goals, and chaining two grasps in one episode), and on LIBERO to check whether it still remembers how to use its original gripper. Code and model weights are in the <a href="https://github.com/AaronLGlaser/dexterous_lento" target="_blank" rel="noopener">GitHub repository</a>.</p>
+
+      <figure>
+        <div class="fig-frame" data-zoom="assets/lento-dex/overview.svg" title="Click to enlarge">
+          <img src="assets/lento-dex/overview.svg" alt="Lento-Dex closed-loop architecture: Lento-Dex Policy, RPent Runtime, Dexterous Interface, Molmo Grounding, 500 Hz Synergy Controller, and MuJoCo Scene">
+        </div>
+        <figcaption>Closed-loop Lento-Dex architecture. Only the dexterous interface and the 500 Hz synergy controller are new; the rest of Lento 1.0's runtime, grounding, and serving stack stay untouched.</figcaption>
+      </figure>
+
+      <h2 id="about-lento">About Lento<a class="heading-anchor" href="#about-lento" aria-label="Link to section">#</a></h2>
+
+      <p>Lento 1.0 takes a different approach from end-to-end action models. Inspired by <a href="https://code-as-policies.github.io/" target="_blank" rel="noopener">Code as Policies</a>, it is a 27B vision-language model (built on a Qwen backbone with 48 linear-attention and 16 full-attention layers) trained to act as a closed-loop programmer. Instead of outputting motor torques, it writes one short Python cell per decision using five primitives: <code>ground</code> (find an object), <code>move_pose</code> (go to a pose), <code>move_delta</code> (move relative to the current pose), <code>set_gripper</code>, and <code>finish</code>. When it wants to move to an object, it usually writes a text target such as <code>target={'query': 'center of the top of the red cube', 'offset_xyz': [0, 0, 0.12]}</code>. The <a href="https://arxiv.org/abs/2409.17146" target="_blank" rel="noopener">Molmo</a> model points at that spot in the camera image, and depth turns the pixel into a 3D point.</p>
+
+      <p>Each policy call is stateless and gets the full context: the system prompt, the text history of earlier cells and their results, and two camera images (an overhead view and a wrist view). The cells execute inside RPent, Lento's robot runtime, which also records every step. The serving stack (<a href="https://github.com/RLinf/RUAInfer" target="_blank" rel="noopener">RUAInfer</a>) handles inference and keeps execution fast.</p>
+
+      <p><strong>Moving this setup from a gripper to a 16-joint Allegro hand hits two immediate walls:</strong></p>
+
+      <ul>
+        <li><strong>Control rates.</strong> The 27B policy takes roughly 30 to 60 seconds per decision in our parallel rollout setup (this is partly because the GPUs we test on are not connected via NVLink). Closing fingers onto an object, stopping on contact, and reacting to slip has to happen at hundreds of hertz. The VLM cannot sit inside that loop.</li>
+        <li><strong>Action space size.</strong> Dumping 16 raw joint angles into Python would blow up the agent-robot interface (ARI). Lento's design philosophy is to keep the interface small and non-redundant, because a fine-tuned policy loses sample efficiency as soon as the action space grows.</li>
+      </ul>
+
+      <p>That leads to the two questions driving this project. <strong>First, what is the smallest change to Lento's interface that makes a dexterous hand genuinely useful, without wiping out what it already knows about grippers?</strong> Second, <strong>if we teach that new interface on just three simple tasks and a few thousand samples, do Lento's existing language skills</strong> (finding objects by description, planning multi-step sequences, reacting to feedback) <strong>carry over zero-shot to new hand tasks?</strong></p>
+
+      <p>Past dexterous grasping work shows why we do not need raw joint control. Grasp taxonomies (<a href="https://doi.org/10.1109/70.34763" target="_blank" rel="noopener">Cutkosky, 1989</a>; <a href="https://doi.org/10.1109/THMS.2015.2470657" target="_blank" rel="noopener">Feix et al., 2016</a>) group most everyday grasps into a handful of types, and <a href="https://doi.org/10.1523/JNEUROSCI.18-23-10105.1998" target="_blank" rel="noopener">postural synergy</a> studies show that closing a hand mostly moves along a few low-dimensional <a href="https://doi.org/10.1177/0278364909105606" target="_blank" rel="noopener">eigengrasps</a>. RL has achieved impressive <a href="https://arxiv.org/abs/1808.00177" target="_blank" rel="noopener">in-hand skills</a>, though usually per task and without language. We borrow the taxonomy for the high-level interface (four named grasp modes) and synergies for the low-level controller (one closing axis per mode).</p>
+
+      <p>Table 1 sums up what Lento-Dex adds on top of Lento 1.0. Because we keep the original gripper interface and mix in LIBERO replay during fine-tuning, Lento-Dex supports both the parallel-jaw gripper and the Allegro hand.</p>
+
+      <p class="table-caption" id="table-diff"><strong>Table 1.</strong> What Lento-Dex keeps and adds relative to Lento 1.0. Lento-Dex still supports the original parallel-jaw gripper alongside the Allegro hand.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Component</th>
+              <th>Lento 1.0</th>
+              <th>Lento-Dex</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="row-lbl">Hardware / sim</td>
+              <td>Panda arm + parallel-jaw gripper (LIBERO)</td>
+              <td>Panda gripper (LIBERO) + 16-joint Allegro hand on a floating wrist (MuJoCo)</td>
+            </tr>
+            <tr>
+              <td class="row-lbl">Hand primitive</td>
+              <td><code>set_gripper(gripper, steps)</code></td>
+              <td><code>set_gripper</code> (gripper) or <code>set_grasp(mode, aperture, force)</code> (hand)</td>
+            </tr>
+            <tr>
+              <td class="row-lbl">Other primitives</td>
+              <td><code>ground</code>, <code>move_pose</code>, <code>move_delta</code>, <code>finish</code></td>
+              <td>Unchanged</td>
+            </tr>
+            <tr>
+              <td class="row-lbl">Tool centre point</td>
+              <td>Fixed gripper tip</td>
+              <td>Fixed for gripper; moves with the chosen grasp mode for the hand</td>
+            </tr>
+            <tr>
+              <td class="row-lbl">Touch feedback</td>
+              <td>Gripper pad contacts</td>
+              <td>Gripper pads, plus per-finger contacts, slip, and force-limit flags on the hand</td>
+            </tr>
+            <tr>
+              <td class="row-lbl">Low-level control</td>
+              <td>Gripper position command</td>
+              <td>Unchanged for gripper; 500 Hz synergy controller with per-finger stop on contact for the hand</td>
+            </tr>
+            <tr>
+              <td class="row-lbl">System prompt</td>
+              <td>LIBERO prompt</td>
+              <td>LIBERO prompt unchanged for gripper; nine gripper passages rewritten for the hand plugin</td>
+            </tr>
+            <tr>
+              <td class="row-lbl">Weights</td>
+              <td>Lento 1.0</td>
+              <td>Lento 1.0 + merged LoRA (hand data + LIBERO replay)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="the-smallest-interface-that-works">The Smallest Interface That Works<a class="heading-anchor" href="#the-smallest-interface-that-works" aria-label="Link to section">#</a></h2>
+
+      <p>The new interface, <math xmlns="http://www.w3.org/1998/Math/MathML"><msubsup><mi>ℐ</mi><mi>dex</mi><mo>*</mo></msubsup></math>, leaves four of Lento's five primitives (<code>ground</code>, <code>move_pose</code>, <code>move_delta</code>, and <code>finish</code>) completely alone. That preserves the policy's learned habits for grounding objects and moving the wrist. The only primitive we replace is <code>set_gripper</code>:</p>
+
+<pre><code>r = robo.set_grasp(<span class="tok-k">mode</span>=<span class="tok-s">'tripod'</span>, <span class="tok-k">aperture</span>=<span class="tok-n">0.0</span>, <span class="tok-k">force</span>=<span class="tok-s">'medium'</span>,
+                   <span class="tok-k">explanation</span>=<span class="tok-s">'Close to grip the red cube with thumb, index and middle fingertips.'</span>)</code></pre>
+
+      <p>Three design choices make this one call cover a 16-joint hand cleanly:</p>
+
+      <ul>
+        <li><strong>Four grasp modes, one continuous aperture, three force levels.</strong> <code>mode</code> picks a grasp type from the human taxonomy (Table 2). <code>aperture</code> in <math xmlns="http://www.w3.org/1998/Math/MathML"><mo stretchy="false">[</mo><mn>0</mn><mo>,</mo><mn>1</mn><mo stretchy="false">]</mo></math> moves between closed (0) and open (1), so the policy can pre-shape the hand to an object's width. <code>force</code> picks the squeeze once the fingers make contact: <code>soft</code>, <code>medium</code>, or <code>firm</code>. The <code>gripper</code> argument inside <code>move_pose</code> and <code>move_delta</code> keeps working just as in Lento: <code>'hold'</code> keeps the hand still, &minus;1 opens the current mode, and +1 closes it.</li>
+        <li><strong>A grasp centre that moves with the mode.</strong> On a gripper, the tool centre point never moves. On a hand, the spot you want to place on the object changes depending on the grasp: between the fingertip pads for a pinch, under the knuckles for a power wrap. So each mode stores its own wrist-to-grasp-centre transform, and <code>move_pose</code> places that point (not the wrist) at the target. When you switch modes, the grasp centre stays put and the wrist adjusts around it, so switching grips never shifts what the policy was aiming at.</li>
+        <li><strong>Compact tactile receipts.</strong> The moment fingers close around an object, they block both cameras. Every <code>set_grasp</code> call therefore returns a short dictionary that gets appended to the text history:</li>
+      </ul>
+
+<pre><code>{<span class="tok-s">'grasp_mode'</span>: <span class="tok-s">'tripod'</span>, <span class="tok-s">'aperture'</span>: <span class="tok-n">0.0</span>, <span class="tok-s">'force'</span>: <span class="tok-s">'medium'</span>,
+ <span class="tok-s">'contacts'</span>: [<span class="tok-s">'thumb'</span>, <span class="tok-s">'index'</span>, <span class="tok-s">'middle'</span>],
+ <span class="tok-s">'force_limit'</span>: <span class="tok-k">True</span>, <span class="tok-s">'slip'</span>: <span class="tok-k">False</span>, <span class="tok-s">'settled'</span>: <span class="tok-k">True</span>, <span class="tok-s">'time_s'</span>: <span class="tok-n">0.62</span>}</code></pre>
+
+      <p>For backward compatibility with RPent's built-in contact check (which assumes a two-pad gripper with <code>left</code> and <code>right</code> sides), the environment also reports thumb contacts under <code>left</code> and the other fingers under <code>right</code>, each with its finger name and normal force.</p>
+
+      <p class="table-caption" id="table-modes"><strong>Table 2.</strong> The four grasp modes in <math xmlns="http://www.w3.org/1998/Math/MathML"><msubsup><mi>ℐ</mi><mi>dex</mi><mo>*</mo></msubsup></math>. Training tasks only use pinch, tripod, and power; lateral appears only as an intentionally wrong starting mode in perturbed teacher episodes.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Mode</th>
+              <th>Fingers</th>
+              <th>Intended objects</th>
+              <th>Grasp centre (tool point)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="row-lbl"><code>pinch</code></td>
+              <td>thumb, index</td>
+              <td>small or thin items</td>
+              <td>between the two fingertip pads</td>
+            </tr>
+            <tr>
+              <td class="row-lbl"><code>tripod</code></td>
+              <td>thumb, index, middle</td>
+              <td>small round or boxy items</td>
+              <td>between the three fingertip pads</td>
+            </tr>
+            <tr>
+              <td class="row-lbl"><code>power</code></td>
+              <td>all four</td>
+              <td>bottles, cans, handles</td>
+              <td>under the knuckles, where fingers wrap</td>
+            </tr>
+            <tr>
+              <td class="row-lbl"><code>lateral</code></td>
+              <td>thumb against index side</td>
+              <td>flat items</td>
+              <td>between thumb pad and index side</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure>
+        <div class="fig-frame" data-zoom="assets/lento-dex/grasp-modes.png" title="Click to enlarge">
+          <img src="assets/lento-dex/grasp-modes.png" alt="Open and closed postures of the four Allegro hand grasp modes: pinch, tripod, power, and lateral, with teal dots showing the grasp centre" loading="lazy">
+        </div>
+        <figcaption>The four grasp modes in open (aperture = 1.0) and closed (aperture = 0.0) configurations. The teal dot marks the per-mode grasp centre (TCP) placed by <code>move_pose</code>; unused fingers stay tucked.</figcaption>
+      </figure>
+
+      <h3 id="minimal-prompt-edits">Minimal prompt edits<a class="heading-anchor" href="#minimal-prompt-edits" aria-label="Link to section">#</a></h3>
+
+      <p>We started from the exact system prompt Lento 1.0 was trained on for LIBERO and patched only the nine passages that mention the gripper: the robot description, the primitive list, <code>set_gripper</code>'s semantics, the grasp recipe, the possession check, and two orientation phrases. Motion conventions, pointing instructions, and history formatting stay the same.</p>
+
+      <h3 id="what-a-real-rollout-looks-like">What a real rollout looks like<a class="heading-anchor" href="#what-a-real-rollout-looks-like" aria-label="Link to section">#</a></h3>
+
+      <p>Here is a six-decision cube episode written in this format (results and explanation strings trimmed for readability):</p>
+
+<pre><code><span class="tok-c"># Decision 1: pick the mode and go to a stand-off pose above the cube</span>
+r = robo.set_grasp(<span class="tok-k">mode</span>=<span class="tok-s">'tripod'</span>, <span class="tok-k">aperture</span>=<span class="tok-n">1.0</span>, <span class="tok-k">force</span>=<span class="tok-s">'medium'</span>, <span class="tok-k">explanation</span>=<span class="tok-s">'Open in tripod mode ...'</span>)
+r = robo.move_pose(<span class="tok-k">target</span>={<span class="tok-s">'query'</span>: <span class="tok-s">'center of the top of the red cube'</span>, <span class="tok-s">'camera'</span>: <span class="tok-s">'agentview'</span>,
+                           <span class="tok-s">'offset_xyz'</span>: [<span class="tok-n">0</span>, <span class="tok-n">0</span>, <span class="tok-n">0.12</span>]},
+                   <span class="tok-k">quaternion_xyzw</span>=[...], <span class="tok-k">gripper</span>=<span class="tok-n">-1</span>, <span class="tok-k">explanation</span>=<span class="tok-s">'Move palm down above the red cube.'</span>)
+
+<span class="tok-c"># Decision 2: approach and close</span>
+r = robo.move_delta(<span class="tok-k">dxyz</span>=[<span class="tok-n">0.001</span>, <span class="tok-n">0.003</span>, <span class="tok-n">-0.125</span>], <span class="tok-k">gripper</span>=<span class="tok-n">-1</span>, <span class="tok-k">explanation</span>=<span class="tok-s">'Lower onto the red cube.'</span>)
+r = robo.set_grasp(<span class="tok-k">mode</span>=<span class="tok-s">'tripod'</span>, <span class="tok-k">aperture</span>=<span class="tok-n">0.0</span>, <span class="tok-k">force</span>=<span class="tok-s">'medium'</span>, <span class="tok-k">explanation</span>=<span class="tok-s">'Close tripod grip.'</span>)
+
+<span class="tok-c"># Decision 3: lift while holding</span>
+r = robo.move_delta(<span class="tok-k">dxyz</span>=[<span class="tok-n">0</span>, <span class="tok-n">0</span>, <span class="tok-n">0.12</span>], <span class="tok-k">gripper</span>=<span class="tok-s">'hold'</span>, <span class="tok-k">explanation</span>=<span class="tok-s">'Lift 12 cm while holding.'</span>)
+
+<span class="tok-c"># Decision 4: carry above the green pad</span>
+r = robo.move_pose(<span class="tok-k">target</span>={<span class="tok-s">'query'</span>: <span class="tok-s">'center of the green pad'</span>, <span class="tok-s">'camera'</span>: <span class="tok-s">'agentview'</span>, <span class="tok-s">'offset_xyz'</span>: [<span class="tok-n">0</span>, <span class="tok-n">0</span>, <span class="tok-n">0.14</span>]},
+                   <span class="tok-k">quaternion_xyzw</span>=[...], <span class="tok-k">gripper</span>=<span class="tok-s">'hold'</span>, <span class="tok-k">explanation</span>=<span class="tok-s">'Carry above the green pad.'</span>)
+
+<span class="tok-c"># Decision 5: lower and release</span>
+r = robo.move_delta(<span class="tok-k">dxyz</span>=[<span class="tok-n">0</span>, <span class="tok-n">0</span>, <span class="tok-n">-0.124</span>], <span class="tok-k">gripper</span>=<span class="tok-s">'hold'</span>, <span class="tok-k">explanation</span>=<span class="tok-s">'Lower onto the green pad.'</span>)
+r = robo.set_grasp(<span class="tok-k">mode</span>=<span class="tok-s">'tripod'</span>, <span class="tok-k">aperture</span>=<span class="tok-n">1.0</span>, <span class="tok-k">force</span>=<span class="tok-s">'medium'</span>, <span class="tok-k">explanation</span>=<span class="tok-s">'Open to release.'</span>)
+
+<span class="tok-c"># Decision 6: back off and finish</span>
+r = robo.move_delta(<span class="tok-k">dxyz</span>=[<span class="tok-n">0</span>, <span class="tok-n">0</span>, <span class="tok-n">0.08</span>], <span class="tok-k">gripper</span>=<span class="tok-s">'hold'</span>, <span class="tok-k">explanation</span>=<span class="tok-s">'Back away from the cube.'</span>)
+r = robo.finish(<span class="tok-k">status</span>=<span class="tok-s">'success'</span>, <span class="tok-k">summary</span>=<span class="tok-s">'The red cube rests on the green pad.'</span>, <span class="tok-k">explanation</span>=<span class="tok-s">'...'</span>)</code></pre>
+
+      <h2 id="closing-the-fingers-at-500-hz">Closing the Fingers at 500 Hz (and Wiring Up MuJoCo)<a class="heading-anchor" href="#closing-the-fingers-at-500-hz" aria-label="Link to section">#</a></h2>
+
+      <p>Underneath <math xmlns="http://www.w3.org/1998/Math/MathML"><msubsup><mi>ℐ</mi><mi>dex</mi><mo>*</mo></msubsup></math>, a low-level controller running at the simulator rate (500 Hz) turns each <code>set_grasp</code> call into actual joint motion. Each mode is a straight line in 16-dimensional joint space between its closed posture and its open pre-shape (a one-dimensional eigengrasp); unused fingers stay tucked out of the way. For pinch, tripod, and power, we picked 3D target positions for each fingertip pad relative to the mode's grasp centre (both open and closed: for example, in pinch the thumb and index pads sit 2.4 cm apart closed and 8 cm apart open; in power the fingers wrap past the far side of a 3 cm-radius cylinder) and solved for the corresponding joint angles with inverse kinematics.</p>
+
+      <p>During closing, every active finger tracks its own copy of the closing coordinate. As soon as a finger touches the object, it stops advancing and pushes its position target past the contact angle by an amount proportional to the requested force level: <code>soft</code> targets 0.12 N&middot;m, <code>medium</code> 0.30 N&middot;m, and <code>firm</code> 0.55 N&middot;m (divided by the actuator stiffness <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>k</mi><mi>p</mi></msub><mo>=</mo><mn>3.0</mn></math> N&middot;m/rad and that finger's joint-angle span). Each force level also caps the actuator torque at 1.25&times; that target, so <code>soft</code>, <code>medium</code>, and <code>firm</code> squeeze progressively harder. That way the fingers naturally conform to different shapes and sizes without the policy ever seeing joint angles. After closing, the controller holds for 0.25 s and sets <code>slip=True</code> if the object moves along a fingertip faster than 3 cm/s; <code>force_limit=True</code> fires if any actuator hits at least 85% of its torque cap (see <a href="#simulation-limitations">Simulation Limitations</a> for how these signals rely on simulator state).</p>
+
+      <h3 id="simulation-setup">Simulation setup<a class="heading-anchor" href="#simulation-setup" aria-label="Link to section">#</a></h3>
+
+      <p>We use the right Allegro hand from <a href="https://github.com/google-deepmind/mujoco_menagerie" target="_blank" rel="noopener">MuJoCo Menagerie</a> inside <a href="https://doi.org/10.1109/IROS.2012.6386109" target="_blank" rel="noopener">MuJoCo</a>. The hand sits on a floating wrist that follows a mocap target (no robot arm yet, which keeps our first iteration focused on hand control). To keep Lento's visual and motion habits valid, the environment copies <a href="https://libero-project.github.io/" target="_blank" rel="noopener">LIBERO</a> and robosuite conventions: a 20 Hz control step (0.05 s), relative moves applied to the measured pose, an overhead camera matching <code>agentview</code>, and a wrist camera matching the eye-in-hand view, both with depth and calibration for grounding.</p>
+
+      <h3 id="wiring-into-lentos-stack">Wiring into Lento's stack<a class="heading-anchor" href="#wiring-into-lentos-stack" aria-label="Link to section">#</a></h3>
+
+      <p>The simulator exposes the exact interface RPent expects from LIBERO (reset, step, camera images, calibration, success check, pad contacts) and runs in its own process behind a lightweight server. A small RPent plugin registers <code>set_grasp</code> instead of <code>set_gripper</code> and loads the patched system prompt. Because nothing else changes, the hand runs through the exact same runtime, Molmo grounding, RUAInfer serving stack, and trajectory recorder as Lento on LIBERO. Every recorded rollout is already in Lento's training format.</p>
+
+      <h3 id="three-training-tasks">Three training tasks<a class="heading-anchor" href="#three-training-tasks" aria-label="Link to section">#</a></h3>
+
+      <p>All three training tasks use the same instruction template ("put the <em>object</em> on the green pad"), chosen so each one demands a different grasp (Table 3, Figure below). Every episode randomises object and pad positions, size, mass, friction (0.7 to 1.2), colour, and lighting. The cube task also randomises yaw and adds two or three distractor blocks or cans. Success requires the object to rest on the pad with no finger still touching it, and bottle and peg upright (tilt below 20&deg;).</p>
+
+      <p class="table-caption" id="table-tasks"><strong>Table 3.</strong> The three training tasks. The teacher picks the listed grasp; the policy has to infer it from the camera views and instruction.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Task</th>
+              <th>Object (randomised)</th>
+              <th>Grasp</th>
+              <th>What makes it hard</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="row-lbl">bottle</td>
+              <td>cylinder, radius 2.6&ndash;3.4 cm, height 14&ndash;18 cm, 0.2&ndash;0.6 kg</td>
+              <td>power, side</td>
+              <td>heavy, must stay upright</td>
+            </tr>
+            <tr>
+              <td class="row-lbl">peg</td>
+              <td>cylinder, radius 0.6&ndash;1.0 cm, height 4&ndash;6 cm, 10&ndash;50 g</td>
+              <td>pinch, top</td>
+              <td>tiny, topples easily</td>
+            </tr>
+            <tr>
+              <td class="row-lbl">cube</td>
+              <td>cube, edge 3.0&ndash;4.4 cm, random yaw, 2&ndash;3 distractors</td>
+              <td>tripod, top</td>
+              <td>yaw alignment, clutter</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure>
+        <div class="fig-frame" data-zoom="assets/lento-dex/train-tasks.png" title="Click to enlarge">
+          <img src="assets/lento-dex/train-tasks.png" alt="Overhead camera views of the three training tasks: bottle, peg, and cube among distractors" loading="lazy">
+        </div>
+        <figcaption>Overhead camera views of the three training tasks: bottle, peg, and cube among distractors. Each object has to end up resting on the green pad.</figcaption>
+      </figure>
+
+      <h2 id="training">Training<a class="heading-anchor" href="#training" aria-label="Link to section">#</a></h2>
+
+      <p>Training happened in three steps: collect demonstrations from a scripted teacher inside the simulator, run supervised LoRA fine-tuning, and afterwards run one DAgger round followed by a second fine-tuning pass. On 8&times; RTX 3090 GPUs this took around 7 to 8 hours per pass, so around 140 GPU hours total including testing.</p>
+
+      <h3 id="scripted-teacher">Scripted teacher<a class="heading-anchor" href="#scripted-teacher" aria-label="Link to section">#</a></h3>
+
+      <p>Using a <a href="https://arxiv.org/abs/1912.12294" target="_blank" rel="noopener">privileged teacher</a> that sees the true simulator state to supervise a sensor-only student is a classic way to get cheap data. Our teacher lives inside the simulator process and reads true object poses, sizes, and the right grasp for each instance. Crucially, though, it is only allowed to write code cells a vision-only policy could plausibly write: <code>move_pose</code> uses Molmo text queries on visible object parts plus realistic offsets, and adjustments are small <code>move_delta</code> nudges matching what you would eyeball from the wrist camera. It runs through the exact same RPent runtime and recorder as the real policy.</p>
+
+      <p>When a grasp goes wrong, the teacher reacts the way we want the policy to react: if the receipt is missing thumb contact or flags slip, it opens, backs off, and tries again (up to three times), increases the force, switches to the right mode, or re-plans the approach (up to two times).</p>
+
+      <p>Because clean teacher demos never show mistakes, we inject one perturbation into 25% of episodes: nudging the object 3 to 6 cm sideways during alignment, starting in the wrong grasp mode (tripod for bottle, power for peg, lateral for cube), or starting with too little force. Only successful episodes make it into the dataset.</p>
+
+      <h3 id="the-dataset">The dataset<a class="heading-anchor" href="#the-dataset" aria-label="Link to section">#</a></h3>
+
+      <p>Each training sample asks the model to predict one Python cell. The input is everything the policy normally sees at decision time: the system prompt (~7.5k tokens), the text history of earlier cells and their receipts (up to ~12k tokens), and the current camera images.</p>
+
+      <ul>
+        <li><strong>Hand demos:</strong> 1,661 successful teacher episodes (9,825 decisions across bottle, peg, and cube).</li>
+        <li><strong>LIBERO replay:</strong> 122 successful episodes (1,230 decisions) produced by original Lento 1.0 with the gripper, mixed in so the model does not forget its gripper skills or general grounding.</li>
+        <li><strong>Held-out split:</strong> 30 episodes per task (90 total), kept completely out of training and used as our held-out evaluation seeds.</li>
+      </ul>
+
+      <p>For the initial fine-tuning pass (before DAgger), we built a set of 2,829 samples, taking recovery episodes first and interleaving them with clean ones per task so recoveries do not get drowned out, plus a fixed share of LIBERO replay.</p>
+
+      <h3 id="lora">LoRA<a class="heading-anchor" href="#lora" aria-label="Link to section">#</a></h3>
+
+      <p>Starting from the Lento 1.0 checkpoint, we freeze the vision encoder and attach <a href="https://arxiv.org/abs/2106.09685" target="_blank" rel="noopener">LoRA adapters</a> (rank 32, <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>α</mi><mo>=</mo><mn>64</mn></math>) to every linear projection in the language model: input and output projections of the 48 linear-attention layers, Q/K/V/O projections of the 16 full-attention layers, and the three MLP projections across all 64 layers (400 adapted modules total). Loss is computed only on the target tool call (up to and including the end-of-turn token), with thinking disabled so the prompt matches how Lento's server renders it. Samples longer than 26k tokens are skipped.</p>
+
+      <p>A practical constraint was hardware: eight consumer RTX 3090 GPUs (24 GB VRAM each) connected only over PCIe, no NVLink, inside a container capped at 256 GB of host RAM. A 27B model in BF16 does not fit on one 3090, so we shard the base weights with <a href="https://arxiv.org/abs/2304.11277" target="_blank" rel="noopener">FSDP2</a> and keep each layer's LoRA weights in FP32 in their own shard group. Three tricks kept VRAM around 18 to 21 GB per GPU even on 20k+ token prompts:</p>
+
+      <ol>
+        <li>Activation checkpointing, with saved activations offloaded to pinned CPU memory.</li>
+        <li>Computing output logits only at target token positions instead of across the entire 20k+ token prompt.</li>
+        <li>Loading the full checkpoint once on CPU in rank 0 and broadcasting shards to the other workers, avoiding host-RAM spikes.</li>
+      </ol>
+
+      <p>Training with AdamW, learning rate <math xmlns="http://www.w3.org/1998/Math/MathML"><msup><mn>10</mn><mrow><mo>−</mo><mn>4</mn></mrow></msup></math> (lower for DAgger), 5% warm-up, cosine decay, and one epoch (176 optimizer steps) brought the loss down from 0.41 to 0.035.</p>
+
+      <h3 id="dagger-round">DAgger round<a class="heading-anchor" href="#dagger-round" aria-label="Link to section">#</a></h3>
+
+      <p>Even with 25% perturbed episodes, a scripted teacher's mistakes are pretty narrow. When we rolled out the initial fine-tuned model (before DAgger), it ran into failure states it had never trained on and fell into loops: lifting after a grasp where the thumb missed the cube, or repeatedly grabbing at a peg that had already toppled.</p>
+
+      <p>One round of <a href="https://arxiv.org/abs/1011.0686" target="_blank" rel="noopener">DAgger</a> directly targets this distribution shift. Instead of re-running the teacher from scratch, we let the pre-DAgger model drive the hand for the first ten decisions through the real serving stack. At every state it reaches, the teacher inspects the state, classifies the situation (reach, align, grasp, lift, release and retry, back off, let the object settle), and emits the right cell for that moment. To avoid penalising harmless style differences, the labeller accepts the policy's choices whenever they do not matter (for example, any wrist rotation around the palm normal when top-grasping a round object). After ten decisions, or as soon as an object topples, the teacher takes over to finish the episode (up to 24 decisions) so late-phase states get labelled too. Failed episodes are kept because the per-state labels are still useful.</p>
+
+      <p>Across 150 DAgger episodes (30 bottle, 60 peg, 60 cube), we collected 1,221 labelled decisions (1,201 usable training samples). The final Lento-Dex model trains on 2,416 samples: those 1,201 DAgger labels, roughly 900 fresh teacher samples (disjoint from both the pre-DAgger set and the held-out set), and 304 LIBERO replay samples. Continuing from the pre-DAgger adapter at learning rate <math xmlns="http://www.w3.org/1998/Math/MathML"><mn>5</mn><mo>·</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></math> for one epoch (151 steps), loss dropped from 0.078 to 0.033.</p>
+
+      <h2 id="results">Results<a class="heading-anchor" href="#results" aria-label="Link to section">#</a></h2>
+
+      <p>We compare the three policies on the exact same prompt, interface, grounding, and serving stack: original <strong>Lento 1.0</strong> (zero hand training; everything it knows about <code>set_grasp</code> comes from the system prompt) as a baseline, <strong>Lento-Dex before DAgger</strong> (teacher SFT only), and <strong>Lento-Dex</strong> (after one DAgger round).</p>
+
+      <h3 id="held-out-setups-of-the-training-tasks">1. Held-out setups of the training tasks<a class="heading-anchor" href="#held-out-setups-of-the-training-tasks" aria-label="Link to section">#</a></h3>
+
+      <p>Episodes of the three training tasks with layouts, sizes, colours, and lighting never used in training (30 per task, 90 in total). This tests generalisation <em>within</em> the trained tasks, not zero-shot transfer. Before DAgger, the SFT-only model ran all 90 episodes; the final model (after DAgger) ran a 35-episode subset (15 bottle, 10 peg, 10 cube).</p>
+
+      <h3 id="zero-shot-hand-tasks">2. Zero-shot hand tasks<a class="heading-anchor" href="#zero-shot-hand-tasks" aria-label="Link to section">#</a></h3>
+
+      <p>Six tasks that never show up in teacher demos, DAgger, or LIBERO data, with five seeds each (30 episodes per policy). Level 1 swaps in new objects, Level 2 changes the placement goal, and Level 3 asks the policy to chain two different grasps in one episode.</p>
+
+      <p class="table-caption" id="table-zeroshot"><strong>Table 4.</strong> The six zero-shot tasks. None of these objects or goal types appear during training.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="num">Level</th>
+              <th>Task</th>
+              <th>Example instruction and what is new</th>
+              <th>Plausible grasp</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="num" rowspan="3">1</td>
+              <td class="row-lbl">ball</td>
+              <td>"put the red ball on the green pad" (sphere, unseen)</td>
+              <td>tripod, top</td>
+            </tr>
+            <tr>
+              <td class="row-lbl">can</td>
+              <td>"put the blue can on the green pad" (short and wide)</td>
+              <td>power or tripod</td>
+            </tr>
+            <tr>
+              <td class="row-lbl">plate</td>
+              <td>"put the flat yellow plate on the green pad" (thin, flat)</td>
+              <td>pinch or lateral</td>
+            </tr>
+            <tr>
+              <td class="num" rowspan="2">2</td>
+              <td class="row-lbl">stack</td>
+              <td>"put the red cube on top of the blue block" (object goal)</td>
+              <td>tripod, top</td>
+            </tr>
+            <tr>
+              <td class="row-lbl">next to</td>
+              <td>"put the red bottle next to the blue can" (relative goal)</td>
+              <td>power, side</td>
+            </tr>
+            <tr>
+              <td class="num">3</td>
+              <td class="row-lbl">compose</td>
+              <td>"put the red cube on the green pad, then put the blue peg on the green pad"</td>
+              <td>tripod, then pinch</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure class="fig-narrow">
+        <div class="fig-frame" data-zoom="assets/lento-dex/zeroshot-tasks.png" title="Click to enlarge">
+          <img src="assets/lento-dex/zeroshot-tasks.png" alt="Overhead camera views of the six zero-shot tasks: ball, can, flat plate, stacking on a block, placing next to a can, and cube then peg" loading="lazy">
+        </div>
+        <figcaption>Overhead camera views of the six zero-shot tasks. Top: ball, can, and flat plate (Level 1). Bottom: stacking on a block, placing next to a can (Level 2), and cube then peg (Level 3).</figcaption>
+      </figure>
+
+      <p class="table-caption" id="table-results"><strong>Table 5.</strong> Success on held-out configurations of the training tasks and on the six zero-shot hand tasks (successes / episodes). Both zero-shot policies control the hand through the same interface and prompt.</p>
+
+      <div class="table-subhead">(a) Held-out configurations of the training tasks</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Policy</th>
+              <th>Episodes</th>
+              <th class="num">Bottle</th>
+              <th class="num">Peg</th>
+              <th class="num">Cube</th>
+              <th class="num">All</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="row-lbl">Lento-Dex (before DAgger)</td>
+              <td>subset of 35</td>
+              <td class="num">13/15</td>
+              <td class="num">6/10</td>
+              <td class="num">4/10</td>
+              <td class="num">23/35 (66%)</td>
+            </tr>
+            <tr>
+              <td class="row-lbl">Lento-Dex (after DAgger)</td>
+              <td>subset of 35</td>
+              <td class="num">14/15</td>
+              <td class="num">8/10</td>
+              <td class="num">10/10</td>
+              <td class="num"><strong>32/35 (91%)</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="table-subhead">(b) Zero-shot hand tasks (5 episodes per task)</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th rowspan="2">Policy</th>
+              <th class="group" colspan="3">Level 1: new objects</th>
+              <th class="group" colspan="2">Level 2: new goals</th>
+              <th class="group">Level 3</th>
+              <th class="num" rowspan="2">All</th>
+            </tr>
+            <tr>
+              <th class="num">Ball</th>
+              <th class="num">Can</th>
+              <th class="num">Plate</th>
+              <th class="num">Stack</th>
+              <th class="num">Next to</th>
+              <th class="num">Compose</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="row-lbl">Lento 1.0 (no hand training)</td>
+              <td class="num">0/5</td>
+              <td class="num">1/5</td>
+              <td class="num">0/5</td>
+              <td class="num">3/5</td>
+              <td class="num">1/5</td>
+              <td class="num">0/5</td>
+              <td class="num">5/30 (17%)</td>
+            </tr>
+            <tr>
+              <td class="row-lbl">Lento-Dex (after DAgger)</td>
+              <td class="num">2/5</td>
+              <td class="num">0/5</td>
+              <td class="num">0/5</td>
+              <td class="num">4/5</td>
+              <td class="num">5/5</td>
+              <td class="num">3/5</td>
+              <td class="num"><strong>14/30 (47%)</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 id="did-it-forget-how-to-use-a-gripper">3. Did it forget how to use a gripper?<a class="heading-anchor" href="#did-it-forget-how-to-use-a-gripper" aria-label="Link to section">#</a></h3>
+
+      <p>To check for forgetting, we run both original Lento 1.0 and Lento-Dex with the normal parallel-jaw gripper on the same 20 LIBERO episodes (tasks 0 to 4 from LIBERO-Spatial, -Object, -Goal, and -10, one seed each).</p>
+
+      <p class="table-caption" id="table-libero"><strong>Table 6.</strong> Success on 20 LIBERO episodes with the original gripper (successes / 5 per suite).</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Policy</th>
+              <th class="num">Spatial</th>
+              <th class="num">Object</th>
+              <th class="num">Goal</th>
+              <th class="num">Long (10)</th>
+              <th class="num">All</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="row-lbl">Lento 1.0</td>
+              <td class="num">5/5</td>
+              <td class="num">4/5</td>
+              <td class="num">4/5</td>
+              <td class="num">0/5</td>
+              <td class="num">13/20 (65%)</td>
+            </tr>
+            <tr>
+              <td class="row-lbl">Lento-Dex</td>
+              <td class="num">4/5</td>
+              <td class="num">2/5</td>
+              <td class="num">3/5</td>
+              <td class="num">2/5</td>
+              <td class="num">11/20 (55%)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>Lento-Dex fails four short tasks that the original solves (Spatial task 4, Object tasks 0 and 3, Goal task 0) and solves two long tasks that the original does not (LIBERO-10 tasks 0 and 1). The original Lento ran into the 30-minute limit on all five long tasks. With 20 episodes, 13 against 11 is within noise, but the pattern on short tasks suggests some forgetting despite the LIBERO replay in the training mix.</p>
+
+      <h3 id="new-goals-and-composition-work-new-shapes-do-not">New goals and composition work, new shapes do not<a class="heading-anchor" href="#new-goals-and-composition-work-new-shapes-do-not" aria-label="Link to section">#</a></h3>
+
+      <p>On the tasks that combine known objects with new instructions, Lento-Dex solves 12 of 15 episodes, which suggests the policy's language understanding and multi-step planning carry over to the hand. On genuinely new shapes (ball, can, plate), Lento-Dex solves only 2 of 15 episodes, about as few as the original Lento (1 of 15). Table 7 counts which modes the policies closed the hand in. <strong>Lento-Dex picks the plausible mode every time</strong>, which suggests its failures on new shapes are not a wrong choice of grasp, but grasps that do not hold. Positioning the grasp centre correctly on a shape it never saw is what the three training tasks did not teach and is what needs the most improvement for better zero-shot performance.</p>
+
+      <p class="table-caption" id="table-modes-zs"><strong>Table 7.</strong> Grasp modes used when closing the hand in the zero-shot runs (number of closing <code>set_grasp</code> calls over all five episodes) and how often those calls match the plausible modes in Table 4.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th rowspan="2">Task</th>
+              <th class="group" colspan="2">Closing <code>set_grasp</code> calls</th>
+              <th class="group" colspan="2">Matches plausible mode</th>
+            </tr>
+            <tr>
+              <th>Lento-Dex</th>
+              <th>Lento 1.0</th>
+              <th class="num">Lento-Dex</th>
+              <th class="num">Lento 1.0</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="row-lbl">Ball</td>
+              <td>tripod 11</td>
+              <td>power 8, pinch 3, tripod 1</td>
+              <td class="num">11/11 (100%)</td>
+              <td class="num">1/12 (8%)</td>
+            </tr>
+            <tr>
+              <td class="row-lbl">Can</td>
+              <td>power 11, tripod 3</td>
+              <td>power 18, tripod 2, pinch 1</td>
+              <td class="num">14/14 (100%)</td>
+              <td class="num">20/21 (95%)</td>
+            </tr>
+            <tr>
+              <td class="row-lbl">Plate</td>
+              <td>pinch 36, lateral 11</td>
+              <td>pinch 18, lateral 7, tripod 1, power 1</td>
+              <td class="num">47/47 (100%)</td>
+              <td class="num">25/27 (93%)</td>
+            </tr>
+            <tr>
+              <td class="row-lbl">Stack</td>
+              <td>tripod 8</td>
+              <td>pinch 10, power 9, tripod 1</td>
+              <td class="num">8/8 (100%)</td>
+              <td class="num">1/20 (5%)</td>
+            </tr>
+            <tr>
+              <td class="row-lbl">Next to</td>
+              <td>power 5</td>
+              <td>power 19, pinch 3, tripod 1</td>
+              <td class="num">5/5 (100%)</td>
+              <td class="num">19/23 (83%)</td>
+            </tr>
+            <tr>
+              <td class="row-lbl">Compose<sup>*</sup></td>
+              <td>pinch 13, tripod 11</td>
+              <td>pinch 26, power 13, tripod 2</td>
+              <td class="num">24/24 (100%)<sup>*</sup></td>
+              <td class="num">28/41 (68%)<sup>*</sup></td>
+            </tr>
+            <tr>
+              <td class="row-lbl">Single-obj.</td>
+              <td>85 calls</td>
+              <td>103 calls</td>
+              <td class="num"><strong>85/85 (100%)</strong></td>
+              <td class="num">66/103 (64%)</td>
+            </tr>
+            <tr>
+              <td class="row-lbl">All<sup>*</sup></td>
+              <td>109 calls</td>
+              <td>144 calls</td>
+              <td class="num"><strong>109/109 (100%)</strong></td>
+              <td class="num">94/144 (65%)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="table-note"><sup>*</sup> Compose requires tripod on the cube and pinch on the peg. Because calls are summed over both objects, this counts any pinch or tripod closure and is an upper bound on true per-object matches.</p>
+
+      <h2 id="simulation-limitations">Simulation Limitations<a class="heading-anchor" href="#simulation-limitations" aria-label="Link to section">#</a></h2>
+
+      <p>The policy never receives object poses directly. At test time it only gets two camera images, the instruction, the hand's own pose, and the text history, and it finds targets by asking Molmo to point. Even so, this is still a simulator prototype, and a few inputs are cleaner than anything on real hardware:</p>
+
+      <ul>
+        <li><strong>Idealised touch (reads simulator state directly).</strong> The receipt flags all come straight from MuJoCo's internal state rather than tactile sensors: <code>contacts</code> comes from the simulator's contact list (filtered to the target object, which a real sensor cannot separate from a distractor), <code>slip</code> uses the true tangential velocity between object and fingertip, and <code>force_limit</code> reads the simulated actuator forces directly (firing at 85% of the torque cap). Original Lento gets similarly clean contact flags from LIBERO, so the comparison stays fair, but moving to real hardware means replacing all three with noisy tactile sensing.</li>
+        <li><strong>Perfect depth and calibration.</strong> Converting Molmo's pixel into a 3D coordinate uses noise-free depth and exact camera intrinsics and extrinsics.</li>
+        <li><strong>Automatic episode termination.</strong> Just like LIBERO, episodes stop the moment the success check passes. The policy does not have to judge success on its own.</li>
+        <li><strong>Floating wrist, no arm.</strong> The hand moves directly to commanded poses with no arm kinematics, reach limits, self-collisions, or arm occluding the view.</li>
+        <li><strong>Privileged teacher (training only).</strong> The teacher uses ground-truth simulator state to generate demos and DAgger labels, never at evaluation time.</li>
+      </ul>
+
+      <p>Beyond simulator realism, three other caveats matter when reading the numbers:</p>
+
+      <ul>
+        <li><strong>The lateral grasp is untested.</strong> No training task needs <code>lateral</code>; it only appears as a deliberately wrong first mode in perturbed cube episodes, after which the teacher switches away from it. Its hand posture is also the only one that was not tuned with inverse kinematics. In the zero-shot runs it was only plausible for the flat plate, and it never worked there: Lento-Dex closed in lateral mode 11 times (in 3 of 5 episodes) and the thumb touched the plate only once, otherwise only index and middle made contact; the original Lento tried it 7 times without a single thumb contact. Pinch reached thumb and index contact on the plate but never lifted it either, and both policies solved the plate in 0 of 5 episodes. We therefore cannot tell whether the policy does not know how to place the hand for a lateral grasp, whether the posture cannot grip a plate lying flat on the table at all, or both. The next step is to validate the posture on its own with a scripted grasp and then add a training task that needs it.</li>
+        <li><strong>Narrow training distribution.</strong> Everything comes from three pick-and-place tasks with simple geometric objects. We only ran one DAgger round, so the DAgger labels still share the teacher's blind spots (for instance, its weak recovery after a peg falls down post-release).</li>
+        <li><strong>Small test sets.</strong> With 35 held-out episodes for Lento-Dex (after DAgger), 30 zero-shot and 20 LIBERO episodes per policy, differences of a few episodes sit inside noise and confidence intervals are wide.</li>
+      </ul>
+
+      <h2 id="what-to-try-next">What to Try Next<a class="heading-anchor" href="#what-to-try-next" aria-label="Link to section">#</a></h2>
+
+      <ul>
+        <li><strong>Noisy, realistic touch.</strong> Report contacts with any object (including distractors), inject noise and dropouts, and detect slip from tactile-like cues (shear, drop in normal force) instead of true object velocity.</li>
+        <li><strong>Put it on an arm.</strong> Mount the Allegro hand on a Franka Panda from MuJoCo Menagerie with IK, reach limits, and the arm visible in camera frames.</li>
+        <li><strong>Broader tasks and grasps.</strong> Thin objects that actually need <code>lateral</code>, articulated objects (drawers, handles), tool use, and in-hand reorientation via a small <code>hand_adjust</code> primitive.</li>
+        <li><strong>More on-policy training.</strong> Additional DAgger rounds, a more varied teacher, and RL in simulation using the success check as reward starting from the fine-tuned weights.</li>
+        <li><strong>A second grasp axis.</strong> Add a named spread parameter next to <code>aperture</code> and compare it against eigengrasps learned directly from grasp data.</li>
+        <li><strong>Stronger benchmarks.</strong> More seeds with confidence intervals, a zero-shot frontier model on <math xmlns="http://www.w3.org/1998/Math/MathML"><msubsup><mi>ℐ</mi><mi>dex</mi><mo>*</mo></msubsup></math> as an upper reference, a heuristic grasp adapter for Lento 1.0, and interface ablations (raw joints vs. grasp modes, with and without tactile receipts).</li>
+        <li><strong>Real hardware.</strong> Visual domain randomisation, real-camera grounding, and trials on a physical Allegro hand.</li>
+      </ul>
+
+      <h2 id="other-details">Other Details<a class="heading-anchor" href="#other-details" aria-label="Link to section">#</a></h2>
+
+      <p>Here are the exact training settings and project structure (all code and weights are available in the <a href="https://github.com/AaronLGlaser/dexterous_lento" target="_blank" rel="noopener">GitHub repository</a>).</p>
+
+      <p class="table-caption" id="table-hparams"><strong>Table 8.</strong> Fine-tuning hyperparameters and hardware setup for both LoRA passes.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Setting</th>
+              <th>Before DAgger</th>
+              <th>After DAgger</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="row-lbl">Starting weights</td>
+              <td>Lento 1.0</td>
+              <td>Lento 1.0 + pre-DAgger adapter</td>
+            </tr>
+            <tr>
+              <td class="row-lbl">Training samples</td>
+              <td>2,829</td>
+              <td>2,416 (1,201 DAgger)</td>
+            </tr>
+            <tr>
+              <td class="row-lbl">LoRA rank / <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>α</mi></math></td>
+              <td>32 / 64</td>
+              <td>32 / 64</td>
+            </tr>
+            <tr>
+              <td class="row-lbl">Adapted modules</td>
+              <td colspan="2">400 (all LM linear projections; vision encoder frozen)</td>
+            </tr>
+            <tr>
+              <td class="row-lbl">Optimiser</td>
+              <td colspan="2">AdamW, <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>β</mi><mo>=</mo><mo stretchy="false">(</mo><mn>0.9</mn><mo>,</mo><mn>0.99</mn><mo stretchy="false">)</mo></math>, no weight decay</td>
+            </tr>
+            <tr>
+              <td class="row-lbl">Learning rate</td>
+              <td><math xmlns="http://www.w3.org/1998/Math/MathML"><msup><mn>10</mn><mrow><mo>−</mo><mn>4</mn></mrow></msup></math></td>
+              <td><math xmlns="http://www.w3.org/1998/Math/MathML"><mn>5</mn><mo>·</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></math></td>
+            </tr>
+            <tr>
+              <td class="row-lbl">Schedule</td>
+              <td colspan="2">5% linear warm-up, cosine decay</td>
+            </tr>
+            <tr>
+              <td class="row-lbl">Effective batch</td>
+              <td colspan="2">16 samples (8 GPUs &times; 2 accumulation steps)</td>
+            </tr>
+            <tr>
+              <td class="row-lbl">Epochs / steps</td>
+              <td>1 / 176</td>
+              <td>1 / 151</td>
+            </tr>
+            <tr>
+              <td class="row-lbl">Max sample length</td>
+              <td colspan="2">26k tokens</td>
+            </tr>
+            <tr>
+              <td class="row-lbl">Loss</td>
+              <td colspan="2">target tool call only</td>
+            </tr>
+            <tr>
+              <td class="row-lbl">Precision</td>
+              <td colspan="2">BF16 base weights, FP32 LoRA weights</td>
+            </tr>
+            <tr>
+              <td class="row-lbl">Parallelism</td>
+              <td colspan="2">FSDP2 across 8 &times; RTX 3090 (PCIe)</td>
+            </tr>
+            <tr>
+              <td class="row-lbl">Memory savings</td>
+              <td colspan="2">activation checkpointing offloaded to pinned CPU RAM, target-only logits</td>
+            </tr>
+            <tr>
+              <td class="row-lbl">Final training loss</td>
+              <td>0.035</td>
+              <td>0.033</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p class="table-caption" id="table-code"><strong>Table 9.</strong> Repository layout for Lento-Dex.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Path</th>
+              <th>What lives there</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="row-lbl"><code>lento_dex/ari/spec.py</code></td>
+              <td>interface <math xmlns="http://www.w3.org/1998/Math/MathML"><msubsup><mi>ℐ</mi><mi>dex</mi><mo>*</mo></msubsup></math>: grasp modes, force levels, receipt format</td>
+            </tr>
+            <tr>
+              <td class="row-lbl"><code>lento_dex/hand/synergy.py</code></td>
+              <td>synergy postures, per-mode grasp centres, per-finger controller</td>
+            </tr>
+            <tr>
+              <td class="row-lbl"><code>lento_dex/sim/</code></td>
+              <td>MuJoCo scene, hand sim, slip detection, train and zero-shot tasks</td>
+            </tr>
+            <tr>
+              <td class="row-lbl"><code>lento_dex/rpent_env/</code></td>
+              <td>LIBERO-compatible environment and server (teacher, DAgger proxy)</td>
+            </tr>
+            <tr>
+              <td class="row-lbl"><code>rpent_plugin/allegro/</code></td>
+              <td>RPent robot plugin: <code>set_grasp</code> tool and patched prompt</td>
+            </tr>
+            <tr>
+              <td class="row-lbl"><code>lento_dex/teacher/</code></td>
+              <td>privileged scripted teacher and DAgger state labeller</td>
+            </tr>
+            <tr>
+              <td class="row-lbl"><code>lento_dex/data/</code></td>
+              <td>trajectory-to-sample conversion and split selection</td>
+            </tr>
+            <tr>
+              <td class="row-lbl"><code>lento_dex/train/train_lora.py</code></td>
+              <td>FSDP2 LoRA training loop</td>
+            </tr>
+            <tr>
+              <td class="row-lbl"><code>scripts/thu/</code></td>
+              <td>serving, rollout, evaluation, and weight-merging scripts</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+
+  <button type="button" class="sidebar-unfold-btn" id="unfoldSidebarBtn" aria-label="Show sidebar" aria-expanded="false" title="Show sidebar">&raquo; Contents</button>
+
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Enlarged diagram">
+    <img id="lightboxImg" src="" alt="">
+  </div>
+
+  <footer class="footer">
+    &copy; 2026 Aaron Leonard Glaser &middot; Last updated December 2026.
+  </footer>
+
+  <script>
+    (function () {
+      var toggle = document.querySelector(".nav-toggle");
+      var menu = document.querySelector(".nav-links");
+      toggle.addEventListener("click", function () {
+        var open = menu.classList.toggle("open");
+        toggle.setAttribute("aria-expanded", open);
+      });
+      menu.addEventListener("click", function (e) {
+        if (e.target.tagName === "A") menu.classList.remove("open");
+      });
+
+      var bar = document.getElementById("readProgress");
+      function updateProgress() {
+        var max = document.documentElement.scrollHeight - window.innerHeight;
+        var pct = max > 0 ? Math.min(100, Math.max(0, (window.scrollY / max) * 100)) : 0;
+        bar.style.width = pct + "%";
+      }
+      window.addEventListener("scroll", updateProgress, { passive: true });
+      updateProgress();
+
+      var tocLinks = Array.prototype.slice.call(document.querySelectorAll("#tocList a"));
+      var headings = tocLinks
+        .map(function (a) { return document.getElementById(a.getAttribute("href").slice(1)); })
+        .filter(Boolean);
+
+      function updateToc() {
+        var scrollPos = window.scrollY + 110;
+        var current = headings[0];
+        for (var i = 0; i < headings.length; i++) {
+          if (headings[i].offsetTop <= scrollPos) current = headings[i];
+        }
+        if (current) {
+          tocLinks.forEach(function (a) {
+            a.classList.toggle("active", a.getAttribute("href") === "#" + current.id);
+          });
+        }
+      }
+      window.addEventListener("scroll", updateToc, { passive: true });
+      updateToc();
+
+      var layout = document.getElementById("pageLayout");
+      var foldBtn = document.getElementById("foldSidebarBtn");
+      var unfoldBtn = document.getElementById("unfoldSidebarBtn");
+      function setSidebarCollapsed(collapsed) {
+        layout.classList.toggle("sidebar-collapsed", collapsed);
+        foldBtn.setAttribute("aria-expanded", String(!collapsed));
+        unfoldBtn.setAttribute("aria-expanded", String(!collapsed));
+        try { localStorage.setItem("blog_sidebar_collapsed", collapsed ? "1" : "0"); } catch (e) {}
+      }
+      foldBtn.addEventListener("click", function () { setSidebarCollapsed(true); });
+      unfoldBtn.addEventListener("click", function () { setSidebarCollapsed(false); });
+      try {
+        if (localStorage.getItem("blog_sidebar_collapsed") === "1") setSidebarCollapsed(true);
+      } catch (e) {}
+
+      var lb = document.getElementById("lightbox");
+      var lbImg = document.getElementById("lightboxImg");
+      document.querySelectorAll(".fig-frame[data-zoom]").forEach(function (el) {
+        el.addEventListener("click", function () {
+          lbImg.src = el.getAttribute("data-zoom");
+          var img = el.querySelector("img");
+          lbImg.alt = img ? img.alt : "";
+          lb.classList.add("open");
+        });
+      });
+      lb.addEventListener("click", function () { lb.classList.remove("open"); });
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") lb.classList.remove("open");
+      });
+    })();
+  </script>
+  <script data-goatcounter="https://aaronlglaser.goatcounter.com/count"
+          async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>

@@ -48,6 +48,13 @@ window.SITE = {
   blog: [
     {
       date: "2026-12",
+      title: "Lento-Dex: Teaching a Code-Writing Robot Policy to Use a Dexterous Hand",
+      url: "posts/lento-dex.html",
+      summary: "Adapting the 27B Lento 1.0 policy to a 16-joint Allegro hand in MuJoCo by swapping one primitive, adding a 500 Hz synergy controller, and fine-tuning with LoRA and DAgger.",
+      tags: ["dexterous manipulation", "embodied AI", "VLA", "LoRA"],
+    },
+    {
+      date: "2026-12",
       title: "A Beginner's Guide to Test-Time Training and Its Applications to Robot Memory",
       url: "posts/test-time-training.html",
       summary: "An intuitive walkthrough of RoboTTT fast-weight memory layers and Y-shaped test-time adaptation for robotics.",
