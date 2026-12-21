@@ -54,6 +54,145 @@
     table th.num, table td.num { text-align: center; white-space: nowrap; }
     table th.group { text-align: center; background: #eef1f6; }
     .fig-narrow img { max-width: 680px; }
+
+    /* Zero-shot rollout video carousel */
+    .video-carousel {
+      margin: 0 0 1.65em;
+      background: var(--soft);
+      border: 1px solid #d5dbe5;
+      border-radius: 7px;
+      padding: 0.85em 0.95em 0.9em;
+    }
+    .vc-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75em;
+      margin-bottom: 0.65em;
+      flex-wrap: wrap;
+    }
+    .vc-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.55em;
+      min-width: 0;
+    }
+    .vc-badge {
+      font-size: 0.74em;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--link);
+      background: #eaf0fa;
+      border: 1px solid #c7d5ec;
+      border-radius: 3px;
+      padding: 0.12em 0.5em;
+      white-space: nowrap;
+    }
+    .vc-title {
+      font-size: 0.93em;
+      font-weight: 700;
+      color: #222;
+    }
+    .vc-counter {
+      font-size: 0.82em;
+      font-weight: 600;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .vc-stage {
+      position: relative;
+      background: #111827;
+      border-radius: 6px;
+      overflow: hidden;
+      aspect-ratio: 960 / 736;
+    }
+    .vc-slide {
+      display: none;
+      width: 100%;
+      height: 100%;
+    }
+    .vc-slide.is-active {
+      display: block;
+    }
+    .vc-slide video {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: contain;
+      background: #111827;
+    }
+    .vc-arrow {
+      position: absolute;
+      top: 44%;
+      transform: translateY(-50%);
+      z-index: 3;
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      background: rgba(15, 23, 42, 0.62);
+      color: #fff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      transition: background 0.15s, border-color 0.15s, transform 0.15s;
+    }
+    .vc-arrow:hover {
+      background: var(--link);
+      border-color: rgba(255, 255, 255, 0.7);
+    }
+    .vc-arrow:focus-visible {
+      outline: 2px solid #fff;
+      outline-offset: 2px;
+    }
+    .vc-arrow.vc-prev { left: 10px; }
+    .vc-arrow.vc-next { right: 10px; }
+    .vc-arrow svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+    .vc-bottom {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.9em;
+      margin-top: 0.65em;
+    }
+    .vc-caption {
+      font-size: 0.86em;
+      color: var(--muted);
+      line-height: 1.45;
+      margin: 0;
+    }
+    .vc-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4em;
+      flex-shrink: 0;
+    }
+    .vc-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      border: 1px solid #9aa4b5;
+      background: #fff;
+      padding: 0;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.15s;
+    }
+    .vc-dot:hover { border-color: var(--link); }
+    .vc-dot.is-active {
+      background: var(--link);
+      border-color: var(--link);
+      transform: scale(1.15);
+    }
+    @media (max-width: 640px) {
+      .video-carousel { padding: 0.7em 0.7em 0.75em; }
+      .vc-arrow { width: 32px; height: 32px; }
+      .vc-arrow svg { width: 17px; height: 17px; }
+      .vc-bottom { flex-direction: column; align-items: flex-start; gap: 0.5em; }
+      .vc-dots { align-self: center; }
+    }
   </style>
 </head>
 <body>
@@ -174,6 +313,44 @@
           <li class="toc-h2"><a href="#other-details">Other Details</a></li>
         </ul>
       </details>
+
+      <section class="video-carousel" id="zsCarousel" aria-label="Zero-shot rollout video clips" tabindex="0">
+        <div class="vc-top">
+          <div class="vc-title-wrap">
+            <span class="vc-badge">Zero-shot rollout</span>
+            <span class="vc-title" id="vcTitle">Level 3 Compose: cube then peg</span>
+          </div>
+          <span class="vc-counter" id="vcCounter">1 / 3</span>
+        </div>
+
+        <div class="vc-stage">
+          <div class="vc-slide is-active" data-title="Level 3 Compose: cube then peg" data-caption="Task: &quot;put the yellow cube on the green pad, then put the orange peg on the green pad&quot; (tripod grasp followed by pinch grasp).">
+            <video src="assets/lento-dex/use1.mp4" controls muted autoplay loop playsinline preload="auto"></video>
+          </div>
+          <div class="vc-slide" data-title="Level 1 Unseen Shape: purple ball" data-caption="Task: &quot;put the purple ball on the green pad&quot; (zero-shot tripod grasp on a sphere never seen during training).">
+            <video src="assets/lento-dex/use2.mp4" controls muted loop playsinline preload="metadata"></video>
+          </div>
+          <div class="vc-slide" data-title="Level 2 New Goal: stack cube on block" data-caption="Task: &quot;put the pink cube on top of the orange block&quot; (zero-shot object-on-object stacking).">
+            <video src="assets/lento-dex/use3.mp4" controls muted loop playsinline preload="metadata"></video>
+          </div>
+
+          <button type="button" class="vc-arrow vc-prev" id="vcPrev" aria-label="Previous video clip" title="Previous clip">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+          <button type="button" class="vc-arrow vc-next" id="vcNext" aria-label="Next video clip" title="Next clip">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 6 15 12 9 18"/></svg>
+          </button>
+        </div>
+
+        <div class="vc-bottom">
+          <p class="vc-caption" id="vcCaption">Task: "put the yellow cube on the green pad, then put the orange peg on the green pad" (tripod grasp followed by pinch grasp).</p>
+          <div class="vc-dots" role="tablist" aria-label="Choose video clip">
+            <button type="button" class="vc-dot is-active" data-index="0" aria-label="Clip 1: Compose cube then peg" aria-selected="true"></button>
+            <button type="button" class="vc-dot" data-index="1" aria-label="Clip 2: Unseen purple ball" aria-selected="false"></button>
+            <button type="button" class="vc-dot" data-index="2" aria-label="Clip 3: Stack cube on block" aria-selected="false"></button>
+          </div>
+        </div>
+      </section>
 
       <p><a href="https://lento-1.github.io/" target="_blank" rel="noopener">Lento 1.0</a> is a 27B vision-language robot policy that controls a simple two-finger gripper by writing short Python cells against five tool calls. We wanted to see how little we have to change to run that same policy on a 16-joint Allegro hand in simulation.</p>
 
@@ -991,6 +1168,51 @@ r = robo.finish(<span class="tok-k">status</span>=<span class="tok-s">'success'<
       document.addEventListener("keydown", function (e) {
         if (e.key === "Escape") lb.classList.remove("open");
       });
+
+      var carousel = document.getElementById("zsCarousel");
+      if (carousel) {
+        var slides = Array.prototype.slice.call(carousel.querySelectorAll(".vc-slide"));
+        var dots = Array.prototype.slice.call(carousel.querySelectorAll(".vc-dot"));
+        var titleEl = document.getElementById("vcTitle");
+        var captionEl = document.getElementById("vcCaption");
+        var counterEl = document.getElementById("vcCounter");
+        var idx = 0;
+
+        function showSlide(nextIdx) {
+          var prevVideo = slides[idx].querySelector("video");
+          if (prevVideo) prevVideo.pause();
+          slides[idx].classList.remove("is-active");
+          dots[idx].classList.remove("is-active");
+          dots[idx].setAttribute("aria-selected", "false");
+
+          idx = (nextIdx + slides.length) % slides.length;
+          slides[idx].classList.add("is-active");
+          dots[idx].classList.add("is-active");
+          dots[idx].setAttribute("aria-selected", "true");
+          titleEl.textContent = slides[idx].getAttribute("data-title");
+          captionEl.textContent = slides[idx].getAttribute("data-caption");
+          counterEl.textContent = (idx + 1) + " / " + slides.length;
+
+          var nextVideo = slides[idx].querySelector("video");
+          if (nextVideo) {
+            nextVideo.currentTime = 0;
+            var p = nextVideo.play();
+            if (p && typeof p.catch === "function") p.catch(function () {});
+          }
+        }
+
+        document.getElementById("vcPrev").addEventListener("click", function () { showSlide(idx - 1); });
+        document.getElementById("vcNext").addEventListener("click", function () { showSlide(idx + 1); });
+        dots.forEach(function (dot) {
+          dot.addEventListener("click", function () {
+            showSlide(parseInt(dot.getAttribute("data-index"), 10));
+          });
+        });
+        carousel.addEventListener("keydown", function (e) {
+          if (e.key === "ArrowLeft") { e.preventDefault(); showSlide(idx - 1); }
+          if (e.key === "ArrowRight") { e.preventDefault(); showSlide(idx + 1); }
+        });
+      }
     })();
   </script>
   <script data-goatcounter="https://aaronlglaser.goatcounter.com/count"
