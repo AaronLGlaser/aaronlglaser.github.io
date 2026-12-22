@@ -74,7 +74,9 @@
     <div class="paper-box">
       <div class="paper-box-image">
         <div class="badge">${isPaper ? x.venue : x.badge}</div>
-        <img src="${x.image}" alt="${x.title}" loading="lazy">
+        ${x.video
+          ? `<video src="${x.video}"${x.image ? ` poster="${x.image}"` : ""} autoplay muted loop playsinline preload="metadata" aria-label="${x.title}"></video>`
+          : `<img src="${x.image}" alt="${x.title}" loading="lazy">`}
       </div>
       <div class="paper-box-text">
         <p class="title">${x.url ? `<a href="${x.url}">${x.title}</a>` : x.title}${draftTag(x.draft)}</p>

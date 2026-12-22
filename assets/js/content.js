@@ -73,6 +73,25 @@ window.SITE = {
   // kind:   "Research project" | "Research exploration" | "Course project" | "Engineering project"
   projects: [
     {
+      badge: "Embodied AI",
+      kind: "Research project",
+      status: "completed",
+      title: "Lento-Dex: Teaching a Code-Writing Robot Policy to Use a Dexterous Hand",
+      url: "posts/lento-dex.html",
+      context: "27B Lento 1.0 → 16-joint Allegro hand (MuJoCo) · Dec 2026",
+      video: "posts/assets/lento-dex/use1.mp4",
+      image: "posts/assets/lento-dex/zeroshot-tasks.png",
+      links: [
+        { label: "GitHub", url: "https://github.com/AaronLGlaser/dexterous_lento" },
+        { label: "Blog Post", url: "posts/lento-dex.html" },
+      ],
+      bullets: [
+        "<b>Approach.</b> Adapted the 27B Lento 1.0 code-writing policy from a two-finger gripper to a 16-joint Allegro hand in MuJoCo by swapping one primitive (<code>set_gripper</code> → <code>set_grasp</code>), adding a 500 Hz per-finger synergy controller, and patching nine passages in the system prompt.",
+        "<b>Training.</b> Fine-tuned with LoRA (plus one DAgger round) and LIBERO replay using FSDP2 across 8× RTX 3090 GPUs, keeping the policy's original gripper skills intact.",
+        "<b>Results.</b> Solves 32/35 held-out episodes on the three training tasks (up from 23/35 before DAgger) and 14/30 on six zero-shot tasks (vs. 5/30 for base Lento 1.0), including 12/15 on new goals and two-grasp sequences, while keeping 11/20 on LIBERO.",
+      ],
+    },
+    {
       badge: "Robotics · ETH",
       kind: "Engineering project",
       status: "completed",

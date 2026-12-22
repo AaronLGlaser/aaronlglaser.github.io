@@ -120,9 +120,11 @@ img { max-width: 100%; display: block; }
 }
 .paper-box:last-child { border-bottom: 0; }
 .paper-box-image { position: relative; }
-.paper-box-image img {
+.paper-box-image img,
+.paper-box-image video {
   width: 100%; border-radius: 2px;
   box-shadow: 3px 3px 6px #9a9a9a; background: #fff;
+  display: block;
 }
 .badge {
   position: absolute; top: -10px; left: -8px; z-index: 1;
