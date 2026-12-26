@@ -16,7 +16,7 @@ window.SITE = {
     shortName: "Aaron Glaser",
     affiliation: "ETH Zürich",
     tagline: "CS undergraduate exploring how intelligent agents perceive, remember, adapt, and act efficiently.",
-    avatar: "", // add a photo later, e.g. "assets/img/avatar.jpg"
+    avatar: "assets/img/me.jpg",
     // Leave url empty ("") to hide a link. draft: true shows a "verify" tag.
     links: [
       // `text` shows plain (unlinked) text, e.g. an obfuscated email address.
